@@ -12,9 +12,9 @@ print_usage() {
         fi
 
         cat <<'EOF'
-usage: mv-lst-file --input-dir DIR --output-dir DIR
+usage: mv-lst-file --input-dir DIR --output-dir LOCATION
 
-move the most recently modified file from input dir to output dir
+move the most recently modified file to a directory or filename
 
 examples:
     mv-lst-file --input-dir "$HOME/Downloads" --output-dir "."
@@ -59,10 +59,18 @@ main() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
         -i | --input-dir)
+            if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then
+                print_usage "$1 requires a directory"
+                return 2
+            fi
             shift
             src_dir="$1"
             ;;
         -o | --output-dir)
+            if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then
+                print_usage "$1 requires a destination"
+                return 2
+            fi
             shift
             dst_dir="$1"
             ;;
@@ -90,9 +98,9 @@ main() {
         exit 2
     fi
 
-    # check if dst_dir is a dir
-    if [[ ! -d "$dst_dir" ]]; then
-        print_usage "output dir not found: $dst_dir"
+    # A destination can also be a filename, as used by mv-lst-pic.
+    if [[ ! -d "$dst_dir" && ! -d "$(dirname -- "$dst_dir")" ]]; then
+        print_usage "output parent directory not found: $dst_dir"
         exit 2
     fi
 

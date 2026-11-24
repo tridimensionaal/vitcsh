@@ -18,11 +18,12 @@ clip-to-image
 ---
 
 ### mv-lst-file
-Move the most recently modified file from an input directory to an output
-location
+Move the most recently modified file from an input directory to an existing
+directory or a destination filename. The destination's parent must exist.
 
 ```sh
 mv-lst-file --input-dir ~/Downloads --output-dir .
+mv-lst-file --input-dir ~/Pictures/Screenshots --output-dir ./image.png
 ```
 
 ---
