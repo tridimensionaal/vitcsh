@@ -16,6 +16,24 @@ gd --no-pager
 gd --no-pager --staged
 ```
 
+### gl
+
+Show a compact commit graph with abbreviated hashes, author dates and times in
+the local timezone, commit titles, and branch or tag names. Uses Git's normal
+pager behavior and defaults to the current branch's history. Additional
+`git log` arguments are passed through.
+
+```sh
+gl                   # Current branch's history
+gl -20               # Latest 20 commits
+gl --all             # History across all branches
+gl origin/main..HEAD # Commits ahead of origin/main
+gl '@{u}..HEAD'       # Commits ahead of this branch's upstream
+```
+
+The `@{u}` form requires a configured upstream. Remote-tracking references
+reflect the last fetch or other local update; this helper does not fetch.
+
 ## Aliases
 
 - `gs` — Show the working tree status.

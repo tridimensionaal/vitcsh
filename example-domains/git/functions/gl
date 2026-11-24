@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+
+gl() {
+    command git log --graph \
+        --date=format-local:'%Y-%m-%d %H:%M' \
+        --pretty=format:'%C(yellow)%h%Creset  %C(cyan)%ad%Creset  %s%C(auto)%d' \
+        "$@"
+}
