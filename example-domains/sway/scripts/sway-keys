@@ -1,0 +1,255 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_usage() {
+    local extra_message="${1:-}"
+
+    {
+        if [[ -n "$extra_message" ]]; then
+            printf '%s\n\n' "$extra_message"
+        fi
+
+        cat <<'EOF'
+usage: sway-keys [--config PATH]
+
+print Sway keybindings as a terminal tree
+
+examples:
+    sway-keys
+    sway-keys --config ./config
+EOF
+    } >&2
+}
+
+fail() {
+    printf 'sway-keys: %s\n' "$*" >&2
+    exit 1
+}
+
+unquote() {
+    REPLY=$1
+    REPLY=${REPLY#"${REPLY%%[![:space:]]*}"}
+    REPLY=${REPLY%"${REPLY##*[![:space:]]}"}
+    if [[ $REPLY == \"*\" || $REPLY == \'*\' ]]; then
+        REPLY=${REPLY:1:${#REPLY}-2}
+    fi
+}
+
+# Substitute config variables as text, without evaluating shell expressions.
+expand() {
+    local remaining=$1 strict=${2:-true} result='' name token value prefix
+    local pattern='\$[[:alpha:]_][[:alnum:]_]*|\$\{[[:alpha:]_][[:alnum:]_]*\}'
+    while [[ $remaining =~ $pattern ]]; do
+        token=${BASH_REMATCH[0]}
+        name=${token#\$}
+        name=${name#\{}
+        name=${name%\}}
+        prefix=${remaining%%"$token"*}
+        remaining=${remaining#*"$token"}
+        if [[ ${variables[$name]+set} ]]; then
+            value=${variables[$name]}
+        elif [[ $strict == true ]]; then
+            value=$(printenv -- "$name") || fail "undefined variable: $token"
+        else
+            value=$token
+        fi
+        result+="$prefix$value"
+    done
+    REPLY="$result$remaining"
+}
+
+read_config() {
+    local file line directive rest name value path key qualifiers extra target message command
+    local group='Bindings' description='' number=0
+    local -a matches
+    file=$(realpath -e -- "$1") || fail "cannot read config: $1"
+    [[ -r $file ]] || fail "cannot read config: $file"
+    if [[ ${seen[$file]+set} ]]; then return 0; fi
+    seen[$file]=1
+    while IFS= read -r line || [[ -n $line ]]; do
+        number=$((number + 1))
+        while [[ $line == *\\ ]]; do
+            IFS= read -r extra || [[ -n $extra ]] || fail "$file:$number: unfinished continuation"
+            line="${line%\\} $extra"
+            number=$((number + 1))
+        done
+        line=${line#"${line%%[![:space:]]*}"}
+        line=${line%"${line##*[![:space:]]}"}
+        case "$line" in
+        '# @group '*)
+            group=${line#\# @group }
+            description=''
+            continue
+            ;;
+        '# @desc '*)
+            description=${line#\# @desc }
+            continue
+            ;;
+        '' | \#*) continue ;;
+        esac
+        read -r directive rest <<<"$line"
+        case "$directive" in
+        set)
+            read -r name value <<<"$rest"
+            [[ $name =~ ^\$[[:alpha:]_][[:alnum:]_]*$ ]] || fail "$file:$number: unsupported variable name"
+            expand "$value" false
+            unquote "$REPLY"
+            variables[${name#\$}]=$REPLY
+            ;;
+        include)
+            # one path or glob per include, matching this dotfiles layout
+            expand "$rest" false
+            expand "$REPLY"
+            unquote "$REPLY"
+            path=$REPLY
+            [[ $path != *'$('* && $path != *'`'* ]] || fail "$file:$number: shell expressions in includes are unsupported"
+            [[ $path != '~/'* ]] || path="$HOME/${path:2}"
+            [[ $path == /* ]] || path="${file%/*}/$path"
+            mapfile -t matches < <(compgen -G "$path" | LC_ALL=C sort)
+            if ((${#matches[@]} == 0)) && [[ $path != *[\*\?\[]* ]]; then
+                fail "$file:$number: include not found: $path"
+            fi
+            for path in "${matches[@]}"; do read_config "$path"; done
+            ;;
+        mode)
+            [[ $rest == *'{' ]] || fail "$file:$number: unsupported mode syntax"
+            expand "${rest%\{}"
+            unquote "$REPLY"
+            [[ $REPLY != --* ]] || fail "$file:$number: mode options are unsupported"
+            mode=$REPLY
+            [[ $mode != default ]] || mode=''
+            ;;
+        '}') mode='' ;;
+        bindsym | bindcode)
+            qualifiers=''
+            read -r key rest <<<"$rest"
+            while [[ $key == --* ]]; do
+                case "$key" in
+                --locked | --release | --whole-window | --border | --exclude-titlebar | --to-code | --no-warn | --no-repeat | --inhibited | --input-device=*) ;;
+                *) fail "$file:$number: unsupported binding option: $key" ;;
+                esac
+                qualifiers+=" [${key#--}]"
+                read -r key rest <<<"$rest"
+            done
+            [[ -n $key && -n $rest && $rest != '{' ]] || fail "$file:$number: unsupported binding syntax"
+            expand "$key"
+            key=${REPLY//Mod4/Super}
+            [[ $directive != bindcode ]] || qualifiers+=' [keycode]'
+            target=''
+            expand "$rest" false
+            command=$REPLY
+            read -r name value <<<"$command"
+            if [[ $name == mode && $command != *';'* && $command != *','* ]]; then
+                unquote "$value"
+                target=$REPLY
+            fi
+            message="${description:-$rest}$qualifiers"
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+                "$group" "$key" "$mode" "$target" \
+                "${command//$'\t'/ }" "$qualifiers" "${message//$'\t'/ }"
+            ;;
+        unbindsym | unbindcode) fail "$file:$number: unbinding directives are unsupported" ;;
+        esac
+        description=''
+    done <"$file"
+}
+
+print_tree() {
+    printf '%s\n' "$1" | awk -F '\t' '
+        function section(id, title) {
+            if (!(id in groups)) {
+                groups[id] = ++total
+                names[total] = title
+            }
+            return groups[id]
+        }
+        function mode_section(name, group) {
+            group = section("mode" SUBSEP name, toupper(substr(name, 1, 1)) substr(name, 2) " mode")
+            modes[group] = name
+            return group
+        }
+        $2 ~ /(^|\+)XF86/ { next }
+        {
+            description = $7
+            qualifiers = $6
+            gsub(/\[locked\]/, "[works while locked]", description)
+            gsub(/\[release\]/, "[on release]", description)
+            gsub(/\[locked\]/, "[works while locked]", qualifiers)
+            gsub(/\[release\]/, "[on release]", qualifiers)
+
+            if ($3 != "") {
+                group = mode_section($3)
+            } else if ($4 != "" && $4 != "default") {
+                mode_section($4)
+                entries[$4] = entries[$4] (entries[$4] == "" ? "" : " / ") $2 qualifiers
+                next
+            } else {
+                group = section("group" SUBSEP $1, $1)
+            }
+
+            signature = group SUBSEP $5 SUBSEP description
+            if ($3 != "" && (signature in actions)) {
+                item = actions[signature]
+                keys[group, item] = keys[group, item] " / " $2
+            } else {
+                item = ++count[group]
+                actions[signature] = item
+                keys[group, item] = $2
+                descriptions[group, item] = description
+            }
+            if (length(keys[group, item]) > width[group])
+                width[group] = length(keys[group, item])
+        }
+        END {
+            print "sway"
+            for (group = 1; group <= total; group++) {
+                title = names[group]
+                if ((group in modes) && entries[modes[group]] != "")
+                    title = entries[modes[group]] " → " title
+                print (group == total ? "└── " : "├── ") title
+                prefix = group == total ? "    " : "│   "
+                for (item = 1; item <= count[group]; item++)
+                    printf "%s%s%-*s  %s\n", prefix, (item == count[group] ? "└── " : "├── "),
+                        width[group], keys[group, item], descriptions[group, item]
+            }
+        }
+    '
+}
+
+main() {
+    local config="${XDG_CONFIG_HOME:-$HOME/.config}/sway/config"
+    local rows mode='' REPLY=''
+    local -A variables=() seen=()
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+        -h | --help)
+            print_usage
+            return 0
+            ;;
+        --config)
+            if [[ $# -lt 2 ]]; then
+                print_usage '--config requires a path'
+                return 2
+            fi
+            config=$2
+            shift
+            ;;
+        --config=*)
+            config=${1#*=}
+            ;;
+        *)
+            print_usage "unknown argument: $1"
+            return 2
+            ;;
+        esac
+        shift
+    done
+
+    rows=$(read_config "$config")
+    [[ -n "$rows" ]] || fail 'no keybindings found'
+    print_tree "$rows"
+}
+
+main "$@"
