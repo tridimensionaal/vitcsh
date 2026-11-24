@@ -19,6 +19,16 @@ redirects standard input from `/dev/null`, and discards standard output and
 standard error. If the command does not start correctly, run it normally to see
 its error output.
 
+## Battle.net
+
+```zsh
+battlenet
+```
+
+Launch Battle.net through Faugus using `detach`, freeing the terminal and
+keeping launcher output quiet. Requires Zsh, Flatpak, Faugus Launcher
+(`io.github.Faugus.faugus-launcher`), and a configured `battle-net` game entry.
+
 ## Firefox
 
 ```sh

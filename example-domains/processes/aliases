@@ -1,2 +1,4 @@
 #!/usr/bin/env bash
 alias firefox-kill="kill-program 'firefox(-bin|-esr)?'"
+
+alias battlenet='detach flatpak run io.github.Faugus.faugus-launcher --game battle-net'
