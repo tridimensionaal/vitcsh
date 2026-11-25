@@ -29,14 +29,22 @@ mv-lst-file --input-dir ~/Pictures/Screenshots --output-dir ./image.png
 ---
 
 ### touch-f
-Create a new file with a starter template based on its extension. If the filename has no extension, it creates a bash script and makes it executable
+Create a new file with a starter template based on its extension. Extensionless
+names and `.sh` files get an executable, standalone Bash command with strict
+mode, `print_usage()`, help handling, and `main()`. Edit the description and body
+to implement the command. Python and Markdown get their own small starters;
+other extensions create empty files.
 
 ```sh
 touch-f script
 touch-f script.py
 touch-f app.js
 touch-f tool.sh
+touch-f domains/files/scripts/my-command
 ```
+
+Create the parent directory first. Existing files and symlinks are refused.
+Use `touch-f -- -filename` for a filename starting with `-`.
 
 ## Functions
 

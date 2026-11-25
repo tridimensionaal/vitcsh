@@ -7,6 +7,7 @@ print_usage() {
 usage: touch-f [--] FILENAME
 
 create a new file with a starter template based on its extension
+extensionless names and .sh files get a standalone Bash command
 
 examples:
   touch-f script
@@ -17,9 +18,11 @@ EOF
 }
 
 create_file() {
-    file_name="$1"
-    PYTHON_BODY=$(
-        cat <<'EOF'
+    local file_name=$1
+
+    case "${file_name##*/}" in
+    *.py)
+        cat >"$file_name" <<'EOF'
 def main():
   pass
 
@@ -27,10 +30,10 @@ def main():
 if __name__ == "__main__":
   main()
 EOF
-    )
-
-    MARKDOWN_BODY=$(
-        cat <<'EOF'
+        return
+        ;;
+    *.md)
+        cat >"$file_name" <<'EOF'
 # title
 
 some text
@@ -44,43 +47,44 @@ a list
 - [ ] item
   - [ ] sub item
 EOF
-    )
-
-    BASH_BODY="#!/usr/bin/env bash"
-
-    case "${file_name##*/}" in
-    # bash (no extension)
-    *.*) ;;
-    *)
-        printf "%s\n" "$BASH_BODY" >"$file_name"
-        chmod +x -- "$file_name"
+        return
+        ;;
+    *.sh) ;;
+    *.*)
+        : >"$file_name"
         return
         ;;
     esac
 
-    case "$1" in
-    # python
-    **.py)
-        printf "%s" "$PYTHON_BODY" >"$file_name"
-        return
-        ;;
-    # bash
-    **.sh)
-        printf "%s\n" "$BASH_BODY" >"$file_name"
-        chmod +x -- "$file_name"
-        return
-        ;;
-    # markdown
-    **.md)
-        printf "%s" "$MARKDOWN_BODY" >"$file_name"
-        return
-        ;;
-    # else
-    *)
-        printf "" >"$file_name"
-        return
+    # A literal template: generated commands have no dependency on Shellbox.
+    cat >"$file_name" <<'BASH'
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_usage() {
+    printf 'usage: %s [--help]\n\nDescribe what this command does.\n' "${0##*/}"
+}
+
+main() {
+    case "${1:-}" in
+    -h | --help)
+        print_usage
+        return 0
         ;;
     esac
+
+    if (($# > 0)); then
+        printf '%s: unexpected argument: %s\n' "${0##*/}" "$1" >&2
+        return 2
+    fi
+
+    # Add the command's work here.
+}
+
+main "$@"
+BASH
+    chmod +x -- "$file_name"
 }
 
 main() {
