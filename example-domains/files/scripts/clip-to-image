@@ -84,6 +84,11 @@ main() {
         ;;
     esac
 
+    if [[ $# -ne 0 ]]; then
+        print_usage "unexpected argument: $1"
+        return 2
+    fi
+
     # derive image_type and clip_tool from a single helper output line
     IFS=$'\t' read -r image_type clip_tool < <(check_session_and_tool)
 
