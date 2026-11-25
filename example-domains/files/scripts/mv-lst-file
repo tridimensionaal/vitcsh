@@ -3,15 +3,7 @@
 set -euo pipefail
 
 print_usage() {
-    extra_message="${1:-}"
-
-    {
-
-        if [[ -n "$extra_message" ]]; then
-            printf "%s\n\n" "$extra_message"
-        fi
-
-        cat <<'EOF'
+    cat <<'EOF'
 usage: mv-lst-file --input-dir DIR --output-dir LOCATION
 
 move the most recently modified file to a directory or filename
@@ -20,13 +12,16 @@ examples:
     mv-lst-file --input-dir "$HOME/Downloads" --output-dir "."
     mv-lst-file --input-dir "$HOME/Pictures/Screenshots" --output-dir ./image.png
 EOF
-    } >&2
+}
 
+usage_error() {
+    printf '%s: %s\n' "${0##*/}" "$*" >&2
+    print_usage >&2
+    exit 2
 }
 
 mv_lst_file() {
-    src_dir="$1"
-    dst_dir="$2"
+    local src_dir=$1 dst_dir=$2 last_file_name _
 
     # move the most recently modified file from src_dir into dst_dir.
     # 1) list files with their mtime as "timestamp<TAB>path<NUL>" (NUL-delimited)
@@ -42,8 +37,8 @@ mv_lst_file() {
 
     # check if last_file_name exists
     if [[ -z "$last_file_name" ]]; then
-        print_usage "no last file found in $src_dir (no files on the dir)"
-        exit 1
+        printf 'mv-lst-file: no files found in %s\n' "$src_dir" >&2
+        return 1
     fi
 
     mv -- "$last_file_name" "$dst_dir"
@@ -51,36 +46,31 @@ mv_lst_file() {
 }
 
 main() {
-
-    src_dir=""
-    dst_dir=""
+    local src_dir='' dst_dir=''
 
     # check flags
     while [[ $# -gt 0 ]]; do
         case "$1" in
         -i | --input-dir)
             if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then
-                print_usage "$1 requires a directory"
-                return 2
+                usage_error "$1 requires a directory"
             fi
             shift
             src_dir="$1"
             ;;
         -o | --output-dir)
             if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then
-                print_usage "$1 requires a destination"
-                return 2
+                usage_error "$1 requires a destination"
             fi
             shift
             dst_dir="$1"
             ;;
         -h | --help)
             print_usage
-            exit 0
+            return 0
             ;;
         *)
-            print_usage "unknown option: $1"
-            exit 2
+            usage_error "unknown option: $1"
             ;;
         esac
         shift
@@ -88,20 +78,17 @@ main() {
 
     # check if src_dir and dst_dir exist
     if [[ -z "$src_dir" || -z "$dst_dir" ]]; then
-        print_usage "both --input-dir and --output-dir are required"
-        exit 2
+        usage_error "both --input-dir and --output-dir are required"
     fi
 
     # check if src_dir is a dir
     if [[ ! -d "$src_dir" ]]; then
-        print_usage "input dir not found: $src_dir"
-        exit 2
+        usage_error "input dir not found: $src_dir"
     fi
 
     # A destination can also be a filename, as used by mv-lst-pic.
     if [[ ! -d "$dst_dir" && ! -d "$(dirname -- "$dst_dir")" ]]; then
-        print_usage "output parent directory not found: $dst_dir"
-        exit 2
+        usage_error "output parent directory not found: $dst_dir"
     fi
 
     # mv file

@@ -11,26 +11,18 @@ load_examples=0
 tmp_file=""
 
 print_usage() {
-    local extra_message="${1:-}"
-    local output_fd=1
-
-    if [[ -n "$extra_message" ]]; then
-        output_fd=2
-    fi
-
-    {
-        if [[ -n "$extra_message" ]]; then
-            printf "%s\n\n" "$extra_message"
-        fi
-
-        cat <<'EOF'
-usage: setup.sh [--shell zsh|bash] [--rc-file PATH] [--dry-run] [--with-examples] [--help]
+    cat <<'EOF'
+usage: setup.sh [--shell zsh|bash] [--rc-file PATH] [--dry-run] [--with-examples] [-h|--help]
 
 set up shell initialization for this repo by sourcing setup/init
 
 --with-examples also loads the bundled example domains
 EOF
-    } >&"$output_fd"
+}
+
+usage_error() {
+    printf 'setup.sh: %s\n' "$*" >&2
+    print_usage >&2
 }
 
 parse_args() {
@@ -38,7 +30,7 @@ parse_args() {
         case "$1" in
         --shell)
             [[ $# -ge 2 && "$2" != --* ]] || {
-                print_usage "--shell requires a value"
+                usage_error "--shell requires a value"
                 exit 2
             }
             shell_override="$2"
@@ -46,7 +38,7 @@ parse_args() {
             ;;
         --rc-file)
             [[ $# -ge 2 && "$2" != --* ]] || {
-                print_usage "--rc-file requires a value"
+                usage_error "--rc-file requires a value"
                 exit 2
             }
             rc_override="$2"
@@ -58,12 +50,12 @@ parse_args() {
         --with-examples)
             load_examples=1
             ;;
-        --help)
+        -h | --help)
             print_usage
             exit 0
             ;;
         *)
-            print_usage "unknown argument: $1"
+            usage_error "unknown argument: $1"
             exit 2
             ;;
         esac
@@ -75,7 +67,7 @@ detect_shell() {
     local shell_path="${shell_override:-${SHELL:-}}"
     local shell_name
     if [[ -z "$shell_path" ]]; then
-        print_usage "SHELL is not set"
+        usage_error "SHELL is not set"
         exit 2
     fi
 
@@ -85,7 +77,7 @@ detect_shell() {
         printf "%s\n" "$shell_name"
         ;;
     *)
-        print_usage "unsupported shell: $shell_name"
+        usage_error "unsupported shell: $shell_name"
         exit 2
         ;;
     esac
@@ -176,16 +168,16 @@ select_rc_file() {
     compatibility_state=$(marker_state "$compatibility_rc")
 
     if [[ "$active_state" == malformed ]]; then
-        print_usage "managed block markers are malformed in $active_rc"
+        usage_error "managed block markers are malformed in $active_rc"
         return 2
     fi
     if [[ "$compatibility_state" == malformed ]]; then
-        print_usage "managed block markers are malformed in $compatibility_rc"
+        usage_error "managed block markers are malformed in $compatibility_rc"
         return 2
     fi
 
     if [[ "$active_state" == complete && "$compatibility_state" == complete ]]; then
-        print_usage "managed blocks exist in both Zsh candidates; choose one with --rc-file"
+        usage_error "managed blocks exist in both Zsh candidates; choose one with --rc-file"
         return 2
     fi
     if [[ "$active_state" == complete ]]; then
@@ -198,7 +190,7 @@ select_rc_file() {
     fi
 
     if [[ ! -t 0 ]]; then
-        print_usage "Zsh uses $active_rc, but $compatibility_rc is also available; choose one with --rc-file"
+        usage_error "Zsh uses $active_rc, but $compatibility_rc is also available; choose one with --rc-file"
         return 2
     fi
 
@@ -213,7 +205,7 @@ select_rc_file() {
     1) printf '%s\n' "$active_rc" ;;
     2) printf '%s\n' "$compatibility_rc" ;;
     *)
-        print_usage "invalid selection: ${choice:-<empty>}"
+        usage_error "invalid selection: ${choice:-<empty>}"
         return 2
         ;;
     esac
@@ -230,7 +222,7 @@ resolve_target() {
 
     if [[ -L "$file_path" ]]; then
         realpath -e -- "$file_path" || {
-            print_usage "cannot update dangling symlink: $file_path"
+            usage_error "cannot update dangling symlink: $file_path"
             return 2
         }
         return 0
@@ -328,7 +320,7 @@ install_block() {
     render_updated_file "$resolved_path" "$tmp_file" "$init_path" "$state"
     rendered_state=$(marker_state "$tmp_file")
     if [[ "$rendered_state" != complete ]]; then
-        print_usage "failed to render a valid managed block for $logical_path"
+        usage_error "failed to render a valid managed block for $logical_path"
         return 2
     fi
 
@@ -364,7 +356,7 @@ main() {
     fi
 
     if [[ -z "${HOME:-}" ]]; then
-        print_usage "HOME is not set"
+        usage_error "HOME is not set"
         exit 2
     fi
 
@@ -379,13 +371,13 @@ main() {
     domains_path="$repo_root/domains"
 
     if [[ ! -f "$init_path" ]]; then
-        print_usage "init script not found: $init_path"
+        usage_error "init script not found: $init_path"
         exit 2
     fi
 
     state=$(marker_state "$rc_file")
     if [[ "$state" == malformed ]]; then
-        print_usage "managed block markers are malformed in $rc_file"
+        usage_error "managed block markers are malformed in $rc_file"
         exit 2
     fi
 

@@ -23,7 +23,7 @@ EOF
     )
 
     if [[ "${1:-}" == "--help" ]]; then
-        printf "%s\n" "$usage" >&2
+        printf "%s\n" "$usage"
         return 0
     fi
 

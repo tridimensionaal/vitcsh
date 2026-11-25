@@ -3,14 +3,7 @@
 set -euo pipefail
 
 print_usage() {
-    local extra_message="${1:-}"
-
-    {
-        if [[ -n "$extra_message" ]]; then
-            printf '%s\n\n' "$extra_message"
-        fi
-
-        cat <<'EOF'
+    cat <<'EOF'
 usage: sway-keys [--config PATH]
 
 print Sway keybindings as a terminal tree
@@ -19,7 +12,6 @@ examples:
     sway-keys
     sway-keys --config ./config
 EOF
-    } >&2
 }
 
 fail() {
@@ -103,7 +95,10 @@ read_config() {
             expand "$REPLY"
             unquote "$REPLY"
             path=$REPLY
+            # Match shell syntax literally; config text must never be evaluated.
+            # shellcheck disable=SC2016
             [[ $path != *'$('* && $path != *'`'* ]] || fail "$file:$number: shell expressions in includes are unsupported"
+            # shellcheck disable=SC2088
             [[ $path != '~/'* ]] || path="$HOME/${path:2}"
             [[ $path == /* ]] || path="${file%/*}/$path"
             mapfile -t matches < <(compgen -G "$path" | LC_ALL=C sort)
@@ -229,8 +224,8 @@ main() {
             return 0
             ;;
         --config)
-            if [[ $# -lt 2 ]]; then
-                print_usage '--config requires a path'
+            if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then
+                printf 'sway-keys: --config requires a path\n' >&2
                 return 2
             fi
             config=$2
@@ -240,7 +235,7 @@ main() {
             config=${1#*=}
             ;;
         *)
-            print_usage "unknown argument: $1"
+            printf 'sway-keys: unknown argument: %s\n' "$1" >&2
             return 2
             ;;
         esac

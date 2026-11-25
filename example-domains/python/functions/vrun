@@ -15,7 +15,7 @@ examples:
     while [[ $# -gt 0 ]]; do
         case "$1" in
         -h | --help)
-            printf "%s\n" "$usage" >&2
+            printf "%s\n" "$usage"
             return 0
             ;;
         -*)

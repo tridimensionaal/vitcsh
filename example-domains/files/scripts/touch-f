@@ -3,14 +3,8 @@
 set -euo pipefail
 
 print_usage() {
-    extra_message="${1:-}"
-
-    {
-        if [[ -n "$extra_message" ]]; then
-            printf "%s\n\n" "$extra_message"
-        fi
-        cat <<'EOF'
-usage: touch-f FILENAME
+    cat <<'EOF'
+usage: touch-f [--] FILENAME
 
 create a new file with a starter template based on its extension
 
@@ -20,7 +14,6 @@ examples:
   touch-f tool.sh
   touch-f main.md
 EOF
-    } >&2
 }
 
 create_file() {
@@ -60,7 +53,7 @@ EOF
     *.*) ;;
     *)
         printf "%s\n" "$BASH_BODY" >"$file_name"
-        chmod +x "$file_name"
+        chmod +x -- "$file_name"
         return
         ;;
     esac
@@ -74,7 +67,7 @@ EOF
     # bash
     **.sh)
         printf "%s\n" "$BASH_BODY" >"$file_name"
-        chmod +x "$file_name"
+        chmod +x -- "$file_name"
         return
         ;;
     # markdown
@@ -91,30 +84,31 @@ EOF
 }
 
 main() {
+    local file
 
     case "${1:-}" in
     -h | --help)
         print_usage
-        exit 0
+        return 0
         ;;
+    --) shift ;;
     -*)
-        echo "unknown option: $1" >&2
-        print_usage
-        exit 2
+        printf 'touch-f: unknown option: %s\n' "$1" >&2
+        return 2
         ;;
     esac
 
     # check if the filename is present
     if [[ $# -ne 1 || -z "${1:-}" ]]; then
-        print_usage "filename is required"
-        exit 2
+        printf 'touch-f: one filename is required (see --help)\n' >&2
+        return 2
     fi
 
     # check if the file exists
     file="$1"
     if [[ -e "$file" || -L "$file" ]]; then
-        print_usage "file already exists: $file"
-        exit 1
+        printf 'touch-f: file already exists: %s\n' "$file" >&2
+        return 1
     fi
 
     set -o noclobber

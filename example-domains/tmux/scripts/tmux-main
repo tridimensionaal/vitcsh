@@ -3,14 +3,7 @@
 set -euo pipefail
 
 print_usage() {
-    local extra_message="${1:-}"
-
-    {
-        if [[ -n "$extra_message" ]]; then
-            printf '%s\n\n' "$extra_message"
-        fi
-
-        cat <<'EOF'
+    cat <<'EOF'
 usage: tmux-main
 
 create or connect to the main tmux session
@@ -21,7 +14,6 @@ the initial layout contains:
 
 when already inside tmux, exit without creating or switching sessions
 EOF
-    } >&2
 }
 
 connect_session() {
@@ -35,21 +27,17 @@ main() {
     local start_dir="$PWD"
     local shell_window
 
-    case "${1:-}" in
-    -h | --help)
-        print_usage
-        return 0
-        ;;
-    '') ;;
-    *)
-        print_usage "unknown argument: $1"
-        return 2
-        ;;
-    esac
-
-    if [[ $# -gt 1 ]]; then
-        print_usage "too many arguments"
-        return 2
+    if (($# > 0)); then
+        case "$1" in
+        -h | --help)
+            print_usage
+            return 0
+            ;;
+        *)
+            printf 'tmux-main: unknown argument: %s\n' "$1" >&2
+            return 2
+            ;;
+        esac
     fi
 
     if [[ -n "${TMUX:-}" ]]; then
@@ -58,7 +46,7 @@ main() {
     fi
 
     if ! command -v tmux >/dev/null 2>&1; then
-        print_usage "tmux not found in PATH"
+        printf 'tmux-main: tmux not found in PATH\n' >&2
         return 127
     fi
 
@@ -68,7 +56,7 @@ main() {
     fi
 
     if ! command -v htop >/dev/null 2>&1; then
-        print_usage "htop not found in PATH"
+        printf 'tmux-main: htop not found in PATH\n' >&2
         return 127
     fi
 
