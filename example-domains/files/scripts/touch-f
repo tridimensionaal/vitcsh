@@ -55,7 +55,7 @@ EOF
 
     BASH_BODY="#!/usr/bin/env bash"
 
-    case "$1" in
+    case "${file_name##*/}" in
     # bash (no extension)
     *.*) ;;
     *)
@@ -105,18 +105,19 @@ main() {
     esac
 
     # check if the filename is present
-    if [[ $# -ne 1 ]]; then
+    if [[ $# -ne 1 || -z "${1:-}" ]]; then
         print_usage "filename is required"
         exit 2
     fi
 
     # check if the file exists
     file="$1"
-    if [[ -e "$file" ]]; then
+    if [[ -e "$file" || -L "$file" ]]; then
         print_usage "file already exists: $file"
         exit 1
     fi
 
+    set -o noclobber
     create_file "$file"
 }
 
