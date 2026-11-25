@@ -69,12 +69,10 @@ examples:
         return 2
     fi
 
-    if ! python3 -m venv "$venv_name"; then
-        return $?
-    fi
+    python3 -m venv "$venv_name" || return "$?"
 
-    printf "virtual env (%s) created" "$venv_name"
-    vrun "$venv_name"
-    printf "virtual env (%s) activated" "$venv_name"
+    printf 'virtual env (%s) created\n' "$venv_name"
+    vrun "$venv_name" || return "$?"
+    printf 'virtual env (%s) activated\n' "$venv_name"
 
 }

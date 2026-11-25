@@ -60,12 +60,12 @@ examples:
     fi
 
     # shellcheck source=/dev/null
-    if ! source "$venv_name/bin/activate"; then
+    source "$venv_name/bin/activate" || {
         local exit_status=$?
         {
             printf "failed to activate venv: %s\n\n" "$venv_name"
             printf "%s\n" "$usage"
         } >&2
         return "$exit_status"
-    fi
+    }
 }
