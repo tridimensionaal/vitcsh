@@ -34,8 +34,8 @@ EOF
 }
 
 die() {
-    printf 'error: %s\n' "$*" >&2
-    exit 1
+    printf 'gh-init: %s\n' "$1" >&2
+    exit "${2:-1}"
 }
 
 cleanup() {
@@ -127,12 +127,12 @@ parse_args() {
             visibility="internal"
             ;;
         -d | --description)
-            [[ $# -ge 2 ]] || die "$1 requires a value"
+            [[ $# -ge 2 && "$2" != --* ]] || die "$1 requires a value" 2
             description=$2
             shift
             ;;
         -g | --gitignore)
-            [[ $# -ge 2 && -n "$2" ]] || die "$1 requires a template name"
+            [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || die "$1 requires a template name" 2
             gitignore=$2
             shift
             ;;
@@ -150,11 +150,11 @@ parse_args() {
             exit 0
             ;;
         -*)
-            die "unknown option: $1"
+            die "unknown option: $1" 2
             ;;
         *)
-            [[ -z "$repo_name" ]] || die "only one repository name may be supplied"
-            [[ -n "$1" ]] || die "repository name cannot be empty"
+            [[ -z "$repo_name" ]] || die "only one repository name may be supplied" 2
+            [[ -n "$1" ]] || die "repository name cannot be empty" 2
             repo_name=$1
             ;;
         esac
@@ -163,8 +163,8 @@ parse_args() {
 }
 
 check_prerequisites() {
-    command -v git >/dev/null 2>&1 || die "git is required"
-    command -v gh >/dev/null 2>&1 || die "GitHub CLI (gh) is required"
+    command -v git >/dev/null 2>&1 || die "git is required" 127
+    command -v gh >/dev/null 2>&1 || die "GitHub CLI (gh) is required" 127
 
     # Refuse both an existing repository and a directory nested inside one.
     if [[ -e .git || -L .git ]]; then
