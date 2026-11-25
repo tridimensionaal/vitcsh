@@ -14,13 +14,13 @@ USAGE
 main() {
     local port="${1:-}"
 
-    if [[ $# -eq 1 && ( "$port" == -h || "$port" == --help ) ]]; then
+    if [[ $# -eq 1 && ("$port" == -h || "$port" == --help) ]]; then
         print_usage
         return 0
     fi
 
     if [[ $# -ne 1 || ! "$port" =~ ^[0-9]{1,5}$ ]] ||
-        (( 10#$port < 1 || 10#$port > 65535 )); then
+        ((10#$port < 1 || 10#$port > 65535)); then
         print_usage >&2
         return 2
     fi

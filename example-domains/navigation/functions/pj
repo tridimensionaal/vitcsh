@@ -17,7 +17,7 @@ pj() {
         return 1
     fi
 
-    builtin cd -- "$target"
+    builtin cd -- "$target" || return
 }
 
 if [[ -n "${ZSH_VERSION:-}" ]] && command -v compdef >/dev/null 2>&1; then
