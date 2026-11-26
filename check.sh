@@ -9,6 +9,7 @@ usage: check.sh [--] [FILE ...]
 Check shell syntax, formatting, lint, and Shellbox file structure.
 With no files, check tracked and unignored new shell files in this repository.
 Pass paths explicitly to check ignored personal helpers in domains/.
+Scripts using other interpreters are skipped.
 
 Requires Git, Bash, Zsh, awk, ShellCheck, and shfmt. Does not execute helpers.
 EOF
@@ -59,9 +60,9 @@ check_file() {
     case "$layout_path" in
     */functions/*) role=function ;;
     */aliases) role=aliases ;;
-    setup/init | */setup/init) role=sourced ;;
+    /setup/init) role=sourced ;;
     # The existing setup verification script is not a user-facing command.
-    test-setup.sh | */test-setup.sh) role=legacy ;;
+    /test-setup.sh) role=legacy ;;
     */scripts/* | *.sh) ;;
     *)
         case "$first" in
@@ -70,6 +71,12 @@ check_file() {
         esac
         ;;
     esac
+
+    # The loader also accepts Python and other non-shell executables.
+    if [[ "$role" == script && "$first" == '#!'* &&
+        "$first" != *bash* && "$first" != *zsh* ]]; then
+        return 0
+    fi
 
     case "$first" in
     '#!/usr/bin/env bash') ;;
@@ -97,7 +104,7 @@ check_file() {
     fi
     # Bash-shebang sourced helpers must also parse in the primary shell, Zsh.
     if [[ "$language" == zsh || "$role" == function || "$role" == aliases || "$role" == sourced ]]; then
-        zsh -n -- "$file" || result=1
+        zsh -fn -- "$file" || result=1
     fi
     return "$result"
 }
