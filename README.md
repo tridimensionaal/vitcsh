@@ -122,9 +122,10 @@ These files are sourced, not executed. The shebang helps editors identify the
 shell syntax, and Shellbox uses it to recognize function files. A `zsh`
 shebang also tells Shellbox to skip that file when running under Bash.
 
-Files under `scripts/` are executable standalone Bash commands. Their filenames
-become commands on `PATH`. See [Write a Helper](#write-a-helper) below to create
-a script with the standard format.
+Files under `scripts/` are standalone executables with a shebang. Their
+filenames become commands on `PATH`; the loader also accepts non-shell
+interpreters. See [Write a Helper](#write-a-helper) below to create a Bash
+script with the standard format.
 
 No registration is needed. Open a new shell and the domain is loaded.
 
@@ -151,7 +152,10 @@ mkdir -p domains/files/scripts
 The starter includes strict mode, help handling, and `main()`. Edit its help
 and body; it does not depend on a shared library or require a build step.
 
-Run the static convention checks after editing shell files:
+### Check Shell Files
+
+`check.sh` is a manual development tool. It is not run during installation or
+shell startup, and is not required to use Shellbox:
 
 ```sh
 ./check.sh
@@ -160,9 +164,29 @@ Run the static convention checks after editing shell files:
 
 Checking requires Bash, Zsh, Git, awk, ShellCheck, and shfmt. The default scans
 tracked and unignored new shell files; pass ignored custom helpers explicitly.
-See [the conventions and research notes](docs/shell-conventions.md) for the
-tool setup, enforced rules, and design tradeoffs. [AGENTS.md](AGENTS.md) gives
-coding agents the same implementation rules.
+Install ShellCheck and shfmt using your package manager, for example:
+
+```sh
+sudo pacman -S shellcheck shfmt  # Arch Linux
+```
+
+Verified versions: ShellCheck 0.11.0 and shfmt 3.14.1. Use matching versions
+when comparing diagnostics or formatting across machines.
+
+Bash files receive `bash -n`, ShellCheck, and `shfmt -ln bash -i 4 -d`.
+Sourced Bash files also receive `zsh -fn`; Zsh-only files receive Zsh syntax
+checks. Other interpreters are skipped. The checker also verifies executable
+permissions and a few literal structure conventions from [AGENTS.md](AGENTS.md).
+It never runs helpers; its text checks do not prove runtime behavior or catch
+every way to change shell options. To format a Bash file:
+
+```sh
+shfmt -ln bash -i 4 -w path/to/file
+```
+
+The existing `./test-setup.sh` is separate: it checks installer changes using
+temporary home directories, including startup-file selection, symlinks,
+permissions, repeat runs, and quoted paths.
 
 ### Keep Custom Domains in Git
 

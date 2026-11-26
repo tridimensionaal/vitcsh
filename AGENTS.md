@@ -22,7 +22,9 @@ source line; `setup/init` sources aliases/functions and links scripts into
 
 ## Script format
 
-- Start executables with `#!/usr/bin/env bash`, then `set -euo pipefail`.
+- For standalone shell scripts, use `#!/usr/bin/env bash`, then
+  `set -euo pipefail`. Scripts using other interpreters remain ordinary
+  executables; these shell conventions do not lint their contents.
 - Use four spaces and `name() {` function declarations. Keep declarations
   together; put work in `main()` and finish with `main "$@"`.
 - `print_usage()` prints help to stdout. Handle `-h` and `--help` before
@@ -41,9 +43,16 @@ source line; `setup/init` sources aliases/functions and links scripts into
   or run the helper at load time. Use a Zsh shebang for Zsh-only functions.
   Keep compatible functions usable from both shells.
 
-`touch-f NAME` (or `touch-f NAME.sh`) creates the Bash starter. Its template
-lives in `example-domains/files/scripts/touch-f`. See
-[the design notes](docs/shell-conventions.md) for the rationale and sources.
+`touch-f NAME` creates the Bash starter. Its template lives in
+`example-domains/files/scripts/touch-f`. Reuse happens when creating the file,
+so each command stays readable on its own, without runtime library lookup or
+parser generation. A few explicit lines are preferable to another abstraction.
+
+References: [Google's shell guide](https://google.github.io/styleguide/shellguide.html)
+for the function layout, [bash3boilerplate](https://github.com/kvz/bash3boilerplate)
+for copyable templates, and [sub](https://github.com/qrush/sub) for ordinary
+executables discovered by location. [Argbash](https://argbash.dev/) was considered;
+small handwritten `case` statements suit this project better.
 
 ## Keep changes simple
 
@@ -51,8 +60,10 @@ lives in `example-domains/files/scripts/touch-f`. See
   shell code to frameworks, manifests, generated parsers, or new runtime
   dependencies.
 - Update the relevant domain README when a command or requirement changes.
-- Run `./check.sh` before finishing; pass file paths to include ignored custom
+- For shell changes, run `./check.sh`; pass file paths to include ignored custom
   helpers. It performs static checks and never executes the checked scripts.
+  After installer changes, run the existing `./test-setup.sh`, which uses
+  temporary home directories.
 - Do not add tests, testing frameworks, branches, worktrees, hooks, or CI
   workflows unless explicitly requested. Verify changed behavior with small,
   safe manual commands; do not alter the user's startup files for verification.
