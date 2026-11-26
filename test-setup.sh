@@ -130,7 +130,7 @@ test_quoted_repository_path() {
     assert_ok "quoted repository setup"
     bash -c 'source "$1"; [[ $QUOTED_SOURCE_LOADED == 1 ]]' _ "$rc_file" ||
         fail "Bash could not load the quoted setup path"
-    zsh -c 'source "$1"; [[ $QUOTED_SOURCE_LOADED == 1 ]]' _ "$rc_file" ||
+    zsh -fc 'source "$1"; [[ $QUOTED_SOURCE_LOADED == 1 ]]' _ "$rc_file" ||
         fail "Zsh could not load the quoted setup path"
 }
 
