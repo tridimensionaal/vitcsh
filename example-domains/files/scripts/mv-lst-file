@@ -7,6 +7,7 @@ print_usage() {
 usage: mv-lst-file --input-dir DIR --output-dir LOCATION
 
 move the most recently modified file to a directory or filename
+existing destination files are replaced, following normal mv behavior
 
 examples:
     mv-lst-file --input-dir "$HOME/Downloads" --output-dir "."

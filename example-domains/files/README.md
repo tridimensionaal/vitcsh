@@ -20,6 +20,7 @@ clip-to-image
 ### mv-lst-file
 Move the most recently modified file from an input directory to an existing
 directory or a destination filename. The destination's parent must exist.
+Existing destination files are replaced, following normal `mv` behavior.
 
 ```sh
 mv-lst-file --input-dir ~/Downloads --output-dir .
