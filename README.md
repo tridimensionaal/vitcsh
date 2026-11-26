@@ -122,14 +122,9 @@ These files are sourced, not executed. The shebang helps editors identify the
 shell syntax, and Shellbox uses it to recognize function files. A `zsh`
 shebang also tells Shellbox to skip that file when running under Bash.
 
-Files under `scripts/` are standalone scripts with a shebang. Their filenames
-become commands on `PATH`:
-
-```bash
-#!/usr/bin/env bash
-
-gh repo create "$@"
-```
+Files under `scripts/` are executable standalone Bash commands. Their filenames
+become commands on `PATH`. See [Write a Helper](#write-a-helper) below to create
+a script with the standard format.
 
 No registration is needed. Open a new shell and the domain is loaded.
 
@@ -138,6 +133,36 @@ An example domain can also be copied as a starting point:
 ```sh
 cp -R example-domains/git domains/git
 ```
+
+### Write a Helper
+
+Use an alias for a fixed command shortcut, a function for work that needs the
+calling shell (such as `cd` or virtual environment activation), and a script
+for independent commands with their own options or multiple steps. Small
+argument-forwarding wrappers can also be functions.
+
+Create a standalone Bash command with the included `touch-f` helper:
+
+```sh
+mkdir -p domains/files/scripts
+./example-domains/files/scripts/touch-f domains/files/scripts/my-command
+```
+
+The starter includes strict mode, help handling, and `main()`. Edit its help
+and body; it does not depend on a shared library or require a build step.
+
+Run the static convention checks after editing shell files:
+
+```sh
+./check.sh
+./check.sh domains/files/scripts/my-command
+```
+
+Checking requires Bash, Zsh, Git, awk, ShellCheck, and shfmt. The default scans
+tracked and unignored new shell files; pass ignored custom helpers explicitly.
+See [the conventions and research notes](docs/shell-conventions.md) for the
+tool setup, enforced rules, and design tradeoffs. [AGENTS.md](AGENTS.md) gives
+coding agents the same implementation rules.
 
 ### Keep Custom Domains in Git
 
