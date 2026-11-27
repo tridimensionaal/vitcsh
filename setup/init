@@ -109,7 +109,7 @@ _shellbox_link_scripts() {
             ;;
         esac
     done < <(find "$domains_dir" -type d -name .git -prune -o \
-        -type f -path '*/scripts/*' -print0)
+        -type f -path '*/scripts/*' -print0 | LC_ALL=C sort -z)
 
 }
 
@@ -136,7 +136,7 @@ _shellbox_source_functions() {
         # shellcheck source=/dev/null
         . "$func_file"
     done < <(find "$domains_dir" -type d -name .git -prune -o \
-        -type f -path '*/functions/*' -print0)
+        -type f -path '*/functions/*' -print0 | LC_ALL=C sort -z)
 }
 
 _shellbox_source_aliases() {
@@ -152,7 +152,7 @@ _shellbox_source_aliases() {
         # shellcheck source=/dev/null
         . "$alias_file"
     done < <(find "$domains_dir" -type d -name .git -prune -o \
-        -type f -name 'aliases' -print0)
+        -type f -name 'aliases' -print0 | LC_ALL=C sort -z)
 }
 
 _shellbox_load_domains() {
