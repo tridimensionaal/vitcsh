@@ -46,6 +46,7 @@ check_structure() {
 check_file() {
     local file=$1 first='' role=script language=bash result=0
     local repo_root=$2 directory layout_path
+    local shell_shebang='^#!.*[/[:space:]](sh|bash|zsh|dash|ksh|mksh|fish)([[:space:]]|$)'
 
     directory=$(cd -- "$(dirname -- "$file")" && pwd -P) || return 1
     layout_path="$directory/${file##*/}"
@@ -65,16 +66,12 @@ check_file() {
     /test-setup.sh) role=legacy ;;
     */scripts/* | *.sh) ;;
     *)
-        case "$first" in
-        '#!'*bash* | '#!'*zsh*) ;;
-        *) return 0 ;;
-        esac
+        [[ "$first" =~ $shell_shebang ]] || return 0
         ;;
     esac
 
     # The loader also accepts Python and other non-shell executables.
-    if [[ "$role" == script && "$first" == '#!'* &&
-        "$first" != *bash* && "$first" != *zsh* ]]; then
+    if [[ "$role" == script && "$first" == '#!'* && ! "$first" =~ $shell_shebang ]]; then
         return 0
     fi
 
