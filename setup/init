@@ -173,7 +173,8 @@ _shellbox_init() {
         return 1
     fi
 
-    if [[ ! -d "$SHELLBOX_DIR/example-domains" ]]; then
+    if ((load_examples)) && [[ ! -d "$SHELLBOX_DIR/example-domains" ]]; then
+        printf 'shellbox: bundled examples not found: %s\n' "$SHELLBOX_DIR/example-domains" >&2
         return 1
     fi
 
