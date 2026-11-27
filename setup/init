@@ -34,15 +34,19 @@ _shellbox_set_directory() {
     }
 
     # resolve project root relative to this file.
-    SHELLBOX_DIR="$(cd "$(dirname "$source_path")/.." && pwd)"
+    SHELLBOX_DIR="$(cd "$(dirname "$source_path")/.." && pwd -P)" || return
     export SHELLBOX_DIR
 }
 
 _shellbox_ensure_bin_path() {
     local bin_dir="$SHELLBOX_DIR/bin"
+    if [[ -L "$bin_dir" || (-e "$bin_dir" && ! -d "$bin_dir") ]]; then
+        printf 'shellbox: bin must be a directory reserved for generated links: %s\n' "$bin_dir" >&2
+        return 1
+    fi
     # ensure a bin directory exists for symlinked scripts
     if [[ ! -d "$bin_dir" ]]; then
-        mkdir -p "$bin_dir"
+        mkdir -p -- "$bin_dir" || return
     fi
 
     # prepend to PATH once
@@ -57,29 +61,25 @@ _shellbox_ensure_bin_path() {
 }
 
 _shellbox_ensure_domains_dir() {
-    local domains_dir="$SHELLBOX_DIR/domains"
+    local domains_dir="${SHELLBOX_DOMAINS_DIR:-$SHELLBOX_DIR/domains}"
 
-    if [[ ! -d "$domains_dir" ]]; then
-        mkdir -p "$domains_dir"
+    if [[ "$domains_dir" != /* ]]; then
+        printf 'shellbox: SHELLBOX_DOMAINS_DIR must be an absolute path: %s\n' "$domains_dir" >&2
+        return 1
     fi
+
+    mkdir -p -- "$domains_dir" || return
+    SHELLBOX_DOMAINS_DIR="$(cd -- "$domains_dir" && pwd -P)" || return
+    export SHELLBOX_DOMAINS_DIR
 }
 
 _shellbox_clear_script_links() {
     local bin_dir="$SHELLBOX_DIR/bin"
     local link
-    local target
-
-    # Remove generated links, including links from the old modules/ layout.
+    # bin/ is generated output. Unlink entries without touching their targets;
+    # this also removes links to an old external personal directory.
     while IFS= read -r -d '' link; do
-        target="$(readlink "$link" 2>/dev/null || true)"
-        case "$target" in
-        "$SHELLBOX_DIR"/example-domains/*/scripts/* | \
-            "$SHELLBOX_DIR"/domains/*/scripts/* | \
-            "$SHELLBOX_DIR"/modules/*/scripts/* | \
-            "$SHELLBOX_DIR"/scripts/*)
-            rm -f "$link"
-            ;;
-        esac
+        rm -f -- "$link" || return
     done < <(find "$bin_dir" -maxdepth 1 -type l -print0)
 }
 
@@ -101,7 +101,11 @@ _shellbox_link_scripts() {
         '#!'*)
             chmod +x "$script" 2>/dev/null || true
             script_name="$(basename "$script")"
-            ln -sfn "$script" "$bin_dir/$script_name"
+            if [[ -e "$bin_dir/$script_name" && ! -L "$bin_dir/$script_name" ]]; then
+                printf 'shellbox: refusing to replace a non-symlink in bin: %s\n' "$bin_dir/$script_name" >&2
+                return 1
+            fi
+            ln -sfn "$script" "$bin_dir/$script_name" || return
             ;;
         esac
     done < <(find "$domains_dir" -type d -name .git -prune -o \
@@ -154,13 +158,14 @@ _shellbox_source_aliases() {
 _shellbox_load_domains() {
     local domains_dir=$1
 
-    _shellbox_link_scripts "$domains_dir"
-    _shellbox_source_functions "$domains_dir"
+    _shellbox_link_scripts "$domains_dir" || return $?
+    _shellbox_source_functions "$domains_dir" || return $?
     _shellbox_source_aliases "$domains_dir"
 }
 
 _shellbox_init() {
     local load_examples=0
+    local domains_dir
 
     if [[ "$#" -eq 1 ]]; then
         case "${1:-}" in
@@ -180,13 +185,18 @@ _shellbox_init() {
 
     # wire up PATH, links, and shell helpers.
     _shellbox_ensure_domains_dir || return $?
-    _shellbox_ensure_bin_path
-    _shellbox_source_functions "$SHELLBOX_DIR/setup"
-    _shellbox_clear_script_links
+    _shellbox_ensure_bin_path || return $?
+    # Remember selected sources so shellbox-list inventories the same roots.
+    _shellbox_domain_roots=()
     if ((load_examples)); then
-        _shellbox_load_domains "$SHELLBOX_DIR/example-domains"
+        _shellbox_domain_roots+=("$SHELLBOX_DIR/example-domains")
     fi
-    _shellbox_load_domains "$SHELLBOX_DIR/domains"
+    _shellbox_domain_roots+=("$SHELLBOX_DOMAINS_DIR")
+    _shellbox_source_functions "$SHELLBOX_DIR/setup"
+    _shellbox_clear_script_links || return $?
+    for domains_dir in "${_shellbox_domain_roots[@]}"; do
+        _shellbox_load_domains "$domains_dir" || return $?
+    done
 
 }
 

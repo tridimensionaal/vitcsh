@@ -5,12 +5,13 @@ shellbox-list() {
     local root_dir alias_file alias_lines
     local item_dir item_path first_line item
     local function_names script_names
+    # Selected by setup/init; the array is shared with the loader.
+    # shellcheck disable=SC2154
+    local -a domain_roots=("${_shellbox_domain_roots[@]}")
 
     domain_names=$(
         {
-            for root_dir in \
-                "$SHELLBOX_DIR/example-domains" \
-                "$SHELLBOX_DIR/domains"; do
+            for root_dir in "${domain_roots[@]}"; do
                 [[ -d "$root_dir" ]] || continue
                 find "$root_dir" -mindepth 1 -maxdepth 1 -type d \
                     ! -name .git -printf '%f\n'
@@ -24,9 +25,7 @@ shellbox-list() {
 
             alias_lines=$(
                 {
-                    for root_dir in \
-                        "$SHELLBOX_DIR/example-domains" \
-                        "$SHELLBOX_DIR/domains"; do
+                    for root_dir in "${domain_roots[@]}"; do
                         alias_file="$root_dir/$domain_name/aliases"
                         [[ -f "$alias_file" ]] || continue
                         awk '
@@ -42,9 +41,7 @@ shellbox-list() {
 
             function_names=$(
                 {
-                    for root_dir in \
-                        "$SHELLBOX_DIR/example-domains" \
-                        "$SHELLBOX_DIR/domains"; do
+                    for root_dir in "${domain_roots[@]}"; do
                         item_dir="$root_dir/$domain_name/functions"
                         [[ -d "$item_dir" ]] || continue
                         while IFS= read -r -d '' item_path; do
@@ -60,9 +57,7 @@ shellbox-list() {
 
             script_names=$(
                 {
-                    for root_dir in \
-                        "$SHELLBOX_DIR/example-domains" \
-                        "$SHELLBOX_DIR/domains"; do
+                    for root_dir in "${domain_roots[@]}"; do
                         item_dir="$root_dir/$domain_name/scripts"
                         [[ -d "$item_dir" ]] || continue
                         while IFS= read -r -d '' item_path; do

@@ -26,13 +26,14 @@ A domain is a directory that groups related aliases, functions, and scripts.
 
 Shellbox has two domain directories:
 
-- `domains/` contains custom helpers and is ignored by Git.
+- `domains/` contains custom helpers and is ignored by Git. Set
+  `SHELLBOX_DOMAINS_DIR` to use a personal directory elsewhere.
 - `example-domains/` contains the helpers I use on my machines.
 
 ### List Helpers
 
-Show every alias, function, and script found in both `example-domains/` and
-`domains/`, grouped by domain:
+Show aliases, functions, and scripts from the currently selected sources,
+grouped by domain. Bundled examples are included only in examples mode:
 
 ```sh
 shellbox-list
@@ -72,6 +73,18 @@ source "/path/to/shellbox/setup/init" --domains-only
 ```
 
 Open a new shell after setup.
+
+To keep personal files outside the installation:
+
+```sh
+SHELLBOX_DOMAINS_DIR="$HOME/my-shell/domains" ./setup.sh
+```
+
+The path must be absolute. Setup creates it and saves the selection in the
+managed startup block. Run the command again to change it; existing helpers
+are never moved automatically. Without the variable, the existing `domains/`
+location remains the default. `bin/` is reserved for generated symlinks;
+personal source files belong in the domains directory.
 
 ### Example Domains vs. Custom Domains
 
