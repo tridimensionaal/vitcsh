@@ -1,10 +1,12 @@
 # Shellbox
 
-A small framework for organizing Zsh aliases, functions, and scripts into
-domains.
+Keep personal shell helpers in a clear directory structure: fixed shortcuts
+in `aliases`, shell functions in `functions/`, and standalone commands in
+`scripts/`. Each command stays easy to inspect, including when an AI agent
+writes it.
 
-It uses regular shell files and one small loader, so the whole setup is easy to
-inspect.
+Install the small loader once and keep your helpers in a workspace you own.
+There is no plugin manager, manifest, shared CLI library, or build step.
 
 ## How it works
 
@@ -18,7 +20,9 @@ inspect.
 - links scripts into `bin/`; and
 - adds `bin/` to `PATH`.
 
-That is the whole mechanism. There is no plugin manager or manifest.
+`bin/` is one stable PATH entry. Adding or removing domains changes its
+generated links when the loader next runs; it does not add domain paths to
+`PATH`.
 
 ### What Is a Domain
 
@@ -50,61 +54,93 @@ shellbox
     │   ├── alias gpl='git pull --ff-only'
     │   └── alias gs='git status'
     ├── functions
-    │   └── gd
+    │   ├── gd
+    │   └── gl
     └── scripts
         └── gh-init
 ```
 
 ## Setup
 
+The core currently targets Linux with GNU utilities and Zsh. The installer and
+standalone shell scripts use Bash. Sourced helpers retain Bash compatibility
+where simple; macOS compatibility is not claimed. Optional examples have their
+own requirements. ShellCheck and shfmt are only needed for development checks.
+
+For a personal workspace outside the installation:
+
 ```sh
 git clone https://github.com/tridimensionaal/shellbox.git "$HOME/.shellbox"
 cd "$HOME/.shellbox"
-./setup.sh
+SHELLBOX_DOMAINS_DIR="$HOME/my-shell/domains" ./setup.sh
 ```
 
-Setup creates `domains/` and adds this block to `.zshrc`:
+Setup creates the personal domains directory and adds a managed block to
+`.zshrc`, using the selected absolute paths:
 
 ```zsh
 # ---start_of_shellbox_setup---
 # managed by Shellbox (do not edit inside this block)
+export SHELLBOX_DOMAINS_DIR="/path/to/my-shell/domains"
 source "/path/to/shellbox/setup/init" --domains-only
 # ---end_of_shellbox_setup---
 ```
 
 Open a new shell after setup.
 
-To keep personal files outside the installation:
+`SHELLBOX_DOMAINS_DIR` must be absolute. Pass it when running setup for an
+external workspace; the saved selection is exported in subsequent shells.
+To change the selection, rerun setup with the new path. Helpers and personal
+authoring instructions are never moved or overwritten by setup.
 
-```sh
-SHELLBOX_DOMAINS_DIR="$HOME/my-shell/domains" ./setup.sh
-```
-
-The path must be absolute. Setup creates it and saves the selection in the
-managed startup block. Run the command again to change it; existing helpers
-are never moved automatically. Without the variable, the existing `domains/`
-location remains the default. `bin/` is reserved for generated symlinks;
-personal source files belong in the domains directory.
+Without this setting, `./setup.sh` retains the original in-clone `domains/`
+default. That layout remains supported, but personal files then share the
+installation's deletion boundary. A directory symlink can also be used as the
+configured root; the loader resolves its target before discovering helpers.
 
 ### Example Domains vs. Custom Domains
 
-The default setup loads only custom domains from `domains/`. To also load the
-included `example-domains/`:
+The default setup loads only the selected personal directory. The included
+`example-domains/` are the author's own helpers: an optional cookbook, not a
+required dependency or a collection manager. Copy selected examples into your
+workspace and review them before use.
+
+For compatibility, setup can also load the entire bundled collection:
 
 ```sh
-./setup.sh --with-examples
+SHELLBOX_DOMAINS_DIR="$HOME/my-shell/domains" ./setup.sh --with-examples
 ```
 
 Example domains load first and custom domains load afterward. Running setup
 again switches between the two modes without adding another block.
 
-The included domains cover files, Git, grep, navigation, processes, Python,
-and tmux. See [example-domains/README.md](./example-domains/README.md) for their
-commands and requirements.
+See [example-domains/README.md](./example-domains/README.md) for commands and
+requirements. When the whole collection is enabled, core updates also update
+those active helpers. Copies in the personal workspace remain yours.
+
+### Loading Rules
+
+Within each source directory, files load in byte-sorted path order. Later
+definitions or links of the same kind replace earlier ones. Examples load
+before personal helpers. Domain names organize files; they do not namespace
+commands. Normal shell precedence between aliases, functions, and PATH still
+applies; `type -a NAME` shows how the shell resolves a particular name.
+
+`shellbox-list` inventories the selected sources, not every definition already
+in the running shell. It skips Zsh-only functions in Bash and scripts without
+executable permission.
+
+`bin/` is dedicated generated output: startup removes its symlinks and builds
+the current set, without deleting their targets. Do not store personal source
+files or manually maintained symlinks there. A non-symlink command-name
+collision is reported instead of being overwritten.
+
+Open a fresh shell after adding, removing, or renaming domains. Re-sourcing
+refreshes links but does not unload previously defined aliases and functions.
 
 ### Create a Domain
 
-Create a directory under `domains/`:
+Create a domain under the personal workspace's `domains/` directory:
 
 ```text
 domains/git/
@@ -131,7 +167,9 @@ gd() {
 }
 ```
 
-These files are sourced, not executed. The shebang helps editors identify the
+These files are sourced into the calling shell. Define the helper without
+invoking it; do not call `exit` or enable global strict mode. Use `return` for
+failures. The shebang helps editors identify the
 shell syntax, and Shellbox uses it to recognize function files. A `zsh`
 shebang also tells Shellbox to skip that file when running under Bash.
 
@@ -140,12 +178,14 @@ filenames become commands on `PATH`; the loader also accepts non-shell
 interpreters. See [Write a Helper](#write-a-helper) below to create a Bash
 script with the standard format.
 
-No registration is needed. Open a new shell and the domain is loaded.
+No registration is needed. Make scripts executable explicitly, then open a new
+shell and the domain is loaded.
 
-An example domain can also be copied as a starting point:
+An example can be copied into a new domain. If the destination already exists,
+review and copy individual files instead of replacing personal helpers:
 
 ```sh
-cp -R example-domains/git domains/git
+cp -R example-domains/git "$HOME/my-shell/domains/git"
 ```
 
 ### Write a Helper
@@ -187,7 +227,7 @@ shell startup, and is not required to use Shellbox:
 
 ```sh
 ./check.sh
-./check.sh domains/files/scripts/my-command
+./check.sh "$HOME/my-shell/domains/files/scripts/my-command"
 ```
 
 Checking requires Bash, Zsh, Git, awk, ShellCheck, and shfmt. The default scans
@@ -216,18 +256,43 @@ The existing `./test-setup.sh` is separate: it checks installer changes using
 temporary home directories, including startup-file selection, symlinks,
 permissions, repeat runs, and quoted paths.
 
+[CI](.github/workflows/ci.yml) runs these two commands on Linux for pull
+requests and pushes to `main`, using the tool versions above. It checks shipped
+files and installer behavior. It does not execute example commands, provide
+loader integration coverage, or inspect private personal helpers.
+
 ### Keep Custom Domains in Git
 
-`domains/` is ignored by the main repo. It can be its own Git repository:
+Git is optional for the personal workspace. Keeping a separate repository
+makes generated helpers, their authoring instructions, and changes visible for
+review independently of Shellbox updates:
 
 ```sh
-git -C domains init
-git -C domains add .
-git -C domains commit -m "Add my shell domains"
+git -C "$HOME/my-shell" init
+git -C "$HOME/my-shell" add AGENTS.md domains
+git -C "$HOME/my-shell" commit -m "Add my shell helpers"
 ```
 
-Since `domains/` is ignored, deleting the Shellbox directory also deletes those
-local files unless they are stored somewhere else.
+The in-clone `domains/` alternative is ignored by Shellbox's Git repository;
+it can still be a nested repository. Remember that deleting the installation
+also deletes that nested directory. An external workspace avoids that coupling.
+
+### Update or Remove Shellbox
+
+Update the installed core manually:
+
+```sh
+git -C "$HOME/.shellbox" pull --ff-only
+```
+
+An external personal workspace is independent of those updates. Open a new
+shell afterward. There is no automatic updater.
+
+To remove Shellbox, remove its marked managed block from the startup file you
+configured, then remove the installation directory when ready. Preserve or move
+any personal files kept inside that directory first. An external workspace
+does not need to be removed. Restart the terminal session to discard loaded
+aliases and functions.
 
 ### Other Setup Options
 
@@ -247,6 +312,10 @@ stays simple, but Zsh is the main target.
 
 The old version loaded helpers from `modules/`. Run
 `./setup.sh --with-examples` to keep loading the included helpers, then move any
-personal domains left in `modules/` into `domains/`.
+personal domains left in `modules/` into the selected personal directory.
 
 Old generated script links are cleaned the next time Shellbox loads.
+
+## License
+
+[MIT](LICENSE).

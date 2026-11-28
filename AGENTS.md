@@ -70,7 +70,8 @@ small handwritten `case` statements suit this project better.
 - For shell changes, run `./check.sh`; pass file paths to include ignored custom
   helpers. It performs static checks and never executes the checked scripts.
   After installer changes, run the existing `./test-setup.sh`, which uses
-  temporary home directories.
+  temporary home directories. The Linux CI workflow runs both commands with
+  fixed linter versions; personal helpers are not part of upstream CI.
 - Do not add tests, testing frameworks, branches, worktrees, hooks, or CI
   workflows unless explicitly requested. Verify changed behavior with small,
   safe manual commands; do not alter the user's startup files for verification.
