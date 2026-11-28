@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SHELLCHECK_VERSION: '0.11.0'
+      SHFMT_VERSION: '3.14.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install development tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes zsh xz-utils
+          tool_dir="$RUNNER_TEMP/shellbox-tools"
+          mkdir -p "$tool_dir"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" \
+            --output "$RUNNER_TEMP/shellcheck.tar.xz"
+          printf '%s  %s\n' \
+            '8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198' \
+            "$RUNNER_TEMP/shellcheck.tar.xz" | sha256sum --check --status
+          tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$tool_dir" \
+            --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/mvdan/sh/releases/download/v${SHFMT_VERSION}/shfmt_v${SHFMT_VERSION}_linux_amd64" \
+            --output "$tool_dir/shfmt"
+          printf '%s  %s\n' \
+            '76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf' \
+            "$tool_dir/shfmt" | sha256sum --check --status
+          chmod +x "$tool_dir/shellcheck" "$tool_dir/shfmt"
+          printf '%s\n' "$tool_dir" >> "$GITHUB_PATH"
+
+      - name: Check shell files
+        run: ./check.sh
+
+      - name: Verify installer
+        run: ./test-setup.sh
