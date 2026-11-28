@@ -155,15 +155,30 @@ calling shell (such as `cd` or virtual environment activation), and a script
 for independent commands with their own options or multiple steps. Small
 argument-forwarding wrappers can also be functions.
 
-Create a standalone Bash command with the included `touch-f` helper:
+Create a standalone Bash command by copying the core starter. From the
+Shellbox checkout, for an external personal workspace:
 
 ```sh
-mkdir -p domains/files/scripts
-./example-domains/files/scripts/touch-f domains/files/scripts/my-command
+mkdir -p "$HOME/my-shell/domains/files/scripts"
+cp templates/script "$HOME/my-shell/domains/files/scripts/my-command"
+chmod +x "$HOME/my-shell/domains/files/scripts/my-command"
 ```
 
 The starter includes strict mode, help handling, and `main()`. Edit its help
 and body; it does not depend on a shared library or require a build step.
+Only executable scripts are linked; Shellbox does not change their permissions.
+The optional `touch-f` example remains available for creating other file types.
+
+For a new personal workspace, copy the authoring guide for your AI agent.
+If an `AGENTS.md` already exists there, merge the relevant rules instead:
+
+```sh
+cp templates/AGENTS.md.example "$HOME/my-shell/AGENTS.md"
+```
+
+Open that workspace in your agent or editor. Its `AGENTS.md` describes helper
+authoring; the installation's `AGENTS.md` describes maintaining Shellbox itself.
+The personal guide is yours to edit and is never overwritten by updates.
 
 ### Check Shell Files
 

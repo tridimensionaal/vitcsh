@@ -1,0 +1,52 @@
+# Personal shell helpers
+
+This workspace contains my personal Shellbox helpers. Shellbox loads ordinary
+files under `domains/`; the installed Shellbox code is maintained separately.
+Keep changes focused so I can review the actual shell files.
+
+## Choose the right file
+
+- `domains/NAME/aliases`: fixed command shortcuts without argument handling.
+- `domains/NAME/functions/COMMAND`: a function named `COMMAND`, for changing
+  the calling shell, reading its state, or a tiny argument-forwarding wrapper.
+- `domains/NAME/scripts/COMMAND`: a standalone executable for independent work.
+  Omit `.sh` from command names. Each file should have one clear purpose.
+
+Domains organize files; command names are global. Avoid duplicate names and
+reserve the `_shellbox_` prefix for the loader's internal names.
+
+## Bash script format
+
+- Start with `#!/usr/bin/env bash` and `set -euo pipefail`.
+- Use four spaces, `name() {` function declarations, and local variables.
+- `print_usage()` prints help to stdout. Handle `-h` and `--help` before
+  dependencies or side effects. Put work in `main()` and end with `main "$@"`.
+- Keep options in a plain `case`; check values before reading `$2` or shifting.
+  Errors go to stderr: 2 for arguments, 1 for runtime failures, 127 for missing
+  commands. Preserve a command's failure status when passing it through.
+- Quote expansions and use arrays for command arguments. Do not use `eval`.
+- Keep the whole implementation visible in the file. Add small helpers only
+  when they remove real repetition; avoid shared CLI libraries and generators.
+- Make a new script executable explicitly with `chmod +x`. Shellbox does not
+  change script permissions during startup.
+
+Shellbox ships a copyable starter at `templates/script` in its installation.
+Copy it, then edit its help and body. Finished scripts run without Shellbox.
+
+## Sourced functions and aliases
+
+Function files have a Bash shebang, or a Zsh shebang for Zsh-only syntax.
+They define the matching function without invoking it. Do not call `exit` or
+enable global strict mode in sourced files. Use `return` for failures.
+
+## Review and verification
+
+- Change the requested helpers, not the Shellbox installation or unrelated
+  startup configuration. Do not add frameworks, manifests, tests, or CI unless
+  explicitly requested.
+- Check syntax with `bash -n` or `zsh -fn`, as appropriate. If available, the
+  installed Shellbox's `check.sh` accepts explicit paths for optional lint and
+  formatting checks. It does not run helpers.
+- Use safe manual checks when needed. Report changed files, dependencies,
+  side effects, and how changes were verified. Open a fresh shell after domain
+  changes; re-sourcing does not unload old aliases or functions.

@@ -6,7 +6,11 @@ source line; `setup/init` sources aliases/functions and links scripts into
 
 - `example-domains/`: versioned helpers and domain documentation.
 - `domains/`: ignored personal helpers; do not change these unless requested.
+- `SHELLBOX_DOMAINS_DIR`: optional absolute personal-root override. Keep setup,
+  loading, and listing consistent with it; never migrate personal files silently.
 - `setup/`: loader and built-in shell functions. `bin/` is generated.
+- `templates/`: the standalone Bash starter and a copyable personal-workspace
+  `AGENTS.md`. Keep the loader's `_shellbox_` prefix reserved for internals.
 
 ## Choose the smallest appropriate helper
 
@@ -39,12 +43,13 @@ source line; `setup/init` sources aliases/functions and links scripts into
   arguments, and check expected failures explicitly. Do not use `eval`.
 - Scripts run directly and through symlinks in `bin/`. Keep them standalone;
   do not make ordinary commands depend on the loader or a shared CLI library.
+- Set executable permissions at creation time. Startup must not change them.
+  `bin/` is reserved for generated symlinks, never personal source files.
 - Domain function/alias files must not enable global strict mode, call `exit`,
   or run the helper at load time. Use a Zsh shebang for Zsh-only functions.
   Keep compatible functions usable from both shells.
 
-`touch-f NAME` creates the Bash starter. Its template lives in
-`example-domains/files/scripts/touch-f`. Reuse happens when creating the file,
+`templates/script` is the core Bash starter. Reuse happens when copying the file,
 so each command stays readable on its own, without runtime library lookup or
 parser generation. A few explicit lines are preferable to another abstraction.
 
@@ -60,6 +65,8 @@ small handwritten `case` statements suit this project better.
   shell code to frameworks, manifests, generated parsers, or new runtime
   dependencies.
 - Update the relevant domain README when a command or requirement changes.
+- Core currently targets Linux/GNU tools with Zsh as the primary shell. Keep
+  Bash support where simple; do not imply macOS support from Zsh syntax alone.
 - For shell changes, run `./check.sh`; pass file paths to include ignored custom
   helpers. It performs static checks and never executes the checked scripts.
   After installer changes, run the existing `./test-setup.sh`, which uses
