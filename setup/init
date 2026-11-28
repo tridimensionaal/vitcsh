@@ -96,10 +96,10 @@ _shellbox_link_scripts() {
 
     # link scripts into bin.
     while IFS= read -r -d '' script; do
+        [[ -x "$script" ]] || continue
         IFS= read -r first <"$script" || continue
         case "$first" in
         '#!'*)
-            chmod +x "$script" 2>/dev/null || true
             script_name="$(basename "$script")"
             if [[ -e "$bin_dir/$script_name" && ! -L "$bin_dir/$script_name" ]]; then
                 printf 'shellbox: refusing to replace a non-symlink in bin: %s\n' "$bin_dir/$script_name" >&2

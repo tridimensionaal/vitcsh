@@ -47,8 +47,11 @@ shellbox-list() {
                         while IFS= read -r -d '' item_path; do
                             IFS= read -r first_line <"$item_path" || continue
                             case "$first_line" in
-                            '#!'*) printf '%s\n' "${item_path#"$item_dir"/}" ;;
+                            '#!'*zsh*) [[ -n "${ZSH_VERSION:-}" ]] || continue ;;
+                            '#!'*) ;;
+                            *) continue ;;
                             esac
+                            printf '%s\n' "${item_path#"$item_dir"/}"
                         done < <(find "$item_dir" -type d -name .git -prune -o \
                             -type f -print0)
                     done
@@ -61,6 +64,7 @@ shellbox-list() {
                         item_dir="$root_dir/$domain_name/scripts"
                         [[ -d "$item_dir" ]] || continue
                         while IFS= read -r -d '' item_path; do
+                            [[ -x "$item_path" ]] || continue
                             IFS= read -r first_line <"$item_path" || continue
                             case "$first_line" in
                             '#!'*) printf '%s\n' "${item_path#"$item_dir"/}" ;;
