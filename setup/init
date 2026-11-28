@@ -134,7 +134,7 @@ _shellbox_source_functions() {
         esac
 
         # shellcheck source=/dev/null
-        . "$func_file"
+        . "$func_file" || return $?
     done < <(find "$domains_dir" -type d -name .git -prune -o \
         -type f -path '*/functions/*' -print0 | LC_ALL=C sort -z)
 }
@@ -150,7 +150,7 @@ _shellbox_source_aliases() {
     # source aliases files
     while IFS= read -r -d '' alias_file; do
         # shellcheck source=/dev/null
-        . "$alias_file"
+        . "$alias_file" || return $?
     done < <(find "$domains_dir" -type d -name .git -prune -o \
         -type f -name 'aliases' -print0 | LC_ALL=C sort -z)
 }
@@ -192,7 +192,7 @@ _shellbox_init() {
         _shellbox_domain_roots+=("$SHELLBOX_DIR/example-domains")
     fi
     _shellbox_domain_roots+=("$SHELLBOX_DOMAINS_DIR")
-    _shellbox_source_functions "$SHELLBOX_DIR/setup"
+    _shellbox_source_functions "$SHELLBOX_DIR/setup" || return $?
     _shellbox_clear_script_links || return $?
     for domains_dir in "${_shellbox_domain_roots[@]}"; do
         _shellbox_load_domains "$domains_dir" || return $?
