@@ -8,6 +8,7 @@ source line; `setup/init` sources aliases/functions and links scripts into
 - `domains/`: ignored personal helpers; do not change these unless requested.
 - `SHELLBOX_DOMAINS_DIR`: optional absolute personal-root override. Keep setup,
   loading, and listing consistent with it; never migrate personal files silently.
+  Preserve the configured value; keep resolved paths and defaults internal.
 - `setup/`: loader and built-in shell functions. `bin/` is generated.
 - `templates/`: the standalone Bash starter and a copyable personal-workspace
   `AGENTS.md`. Keep the loader's `_shellbox_` prefix reserved for internals.

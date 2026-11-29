@@ -381,18 +381,13 @@ main() {
         shell_name="$(detect_shell)"
     fi
     rc_file=$(select_rc_file "$shell_name") || exit $?
-    repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+    repo_root="$(realpath -e -- "$(dirname -- "${BASH_SOURCE[0]}")")"
     init_path="$repo_root/setup/init"
     domains_path="${domains_override:-$repo_root/domains}"
     if [[ "$domains_path" != /* ]]; then
         usage_error "SHELLBOX_DOMAINS_DIR must be an absolute path: $domains_path"
         return 2
     fi
-    domains_path=$(realpath -m -- "$domains_path")
-    if [[ -n "$domains_override" ]]; then
-        domains_override=$domains_path
-    fi
-
     if [[ ! -f "$init_path" ]]; then
         usage_error "init script not found: $init_path"
         exit 2

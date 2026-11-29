@@ -14,7 +14,7 @@ There is no plugin manager, manifest, shared CLI library, or build step.
 .zshrc -> setup/init -> domains -> aliases + functions + scripts
 ```
 
-`setup.sh` adds one source line to `.zshrc`. The init script then:
+`setup.sh` adds a small managed block to `.zshrc`. The init script then:
 
 - sources aliases and functions;
 - links scripts into `bin/`; and
@@ -97,6 +97,16 @@ Without this setting, `./setup.sh` retains the original in-clone `domains/`
 default. That layout remains supported, but personal files then share the
 installation's deletion boundary. A directory symlink can also be used as the
 configured root; the loader resolves its target before discovering helpers.
+The configured path is preserved, so retargeting that symlink takes effect in
+the next shell. The loader keeps resolved paths internally and does not export
+a default override. A missing external directory is reported instead of being
+recreated during startup; setup creates it when explicitly invoked.
+
+To return to the in-clone default, rerun setup without an inherited override:
+
+```sh
+env -u SHELLBOX_DOMAINS_DIR ./setup.sh
+```
 
 ### Example Domains vs. Custom Domains
 
@@ -306,6 +316,8 @@ aliases and functions.
 
 If you are unsure how to use `setup.sh`, run `./setup.sh --help` to see the
 available options.
+Pass the same `SHELLBOX_DOMAINS_DIR` for an external workspace when running any
+of these commands from a shell that does not already export that selection.
 
 Zsh uses `${ZDOTDIR:-$HOME}/.zshrc` by default. Bash support is kept where it
 stays simple, but Zsh is the main target.
@@ -315,6 +327,9 @@ stays simple, but Zsh is the main target.
 The old version loaded helpers from `modules/`. Run
 `./setup.sh --with-examples` to keep loading the included helpers, then move any
 personal domains left in `modules/` into the selected personal directory.
+Pass `SHELLBOX_DOMAINS_DIR` again if using an external workspace. Startup no
+longer adds executable permissions: make intended commands executable explicitly
+with `chmod +x path/to/script` before reloading.
 
 Old generated script links are cleaned the next time Shellbox loads.
 

@@ -34,7 +34,7 @@ _shellbox_set_directory() {
     }
 
     # resolve project root relative to this file.
-    SHELLBOX_DIR="$(cd "$(dirname "$source_path")/.." && pwd -P)" || return
+    SHELLBOX_DIR="$(realpath -e -- "$(dirname -- "$source_path")/..")" || return
     export SHELLBOX_DIR
 }
 
@@ -68,9 +68,14 @@ _shellbox_ensure_domains_dir() {
         return 1
     fi
 
-    mkdir -p -- "$domains_dir" || return
-    SHELLBOX_DOMAINS_DIR="$(cd -- "$domains_dir" && pwd -P)" || return
-    export SHELLBOX_DOMAINS_DIR
+    if [[ -z "${SHELLBOX_DOMAINS_DIR:-}" ]]; then
+        mkdir -p -- "$domains_dir" || return
+    fi
+    if [[ ! -d "$domains_dir" ]]; then
+        printf 'shellbox: personal domains directory not found: %s\n' "$domains_dir" >&2
+        return 1
+    fi
+    realpath -e -- "$domains_dir"
 }
 
 _shellbox_clear_script_links() {
@@ -172,7 +177,7 @@ _shellbox_load_domains() {
 
 _shellbox_init() {
     local load_examples=0
-    local domains_dir
+    local domains_dir personal_dir
 
     if [[ "$#" -eq 1 ]]; then
         case "${1:-}" in
@@ -191,14 +196,14 @@ _shellbox_init() {
     fi
 
     # wire up PATH, links, and shell helpers.
-    _shellbox_ensure_domains_dir || return $?
+    personal_dir=$(_shellbox_ensure_domains_dir) || return $?
     _shellbox_ensure_bin_path || return $?
     # Remember selected sources so shellbox-list inventories the same roots.
     _shellbox_domain_roots=()
     if ((load_examples)); then
         _shellbox_domain_roots+=("$SHELLBOX_DIR/example-domains")
     fi
-    _shellbox_domain_roots+=("$SHELLBOX_DOMAINS_DIR")
+    _shellbox_domain_roots+=("$personal_dir")
     _shellbox_source_functions "$SHELLBOX_DIR/setup/functions" || return $?
     _shellbox_clear_script_links || return $?
     for domains_dir in "${_shellbox_domain_roots[@]}"; do
