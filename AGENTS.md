@@ -1,6 +1,6 @@
-# Working on Shellbox
+# Working on Vitcsh
 
-Shellbox's main workflow is creating personal shell helpers in `domains/`.
+Vitcsh's main workflow is creating personal shell helpers in `domains/`.
 When asked to write a helper, create ordinary files whose behavior the user can
 review directly. Favor small, explicit implementations over new settings,
 shared abstractions, or changes to the loader. The README explains using the
@@ -14,7 +14,7 @@ links scripts into `bin/`. Zsh is the main target; keep Bash support where simpl
   unless requested. Keep this location fixed rather than adding configuration.
 - `setup/`: loader and built-in shell functions. `bin/` is generated.
 - `templates/`: the standalone Bash starter. This `AGENTS.md` also defines
-  personal helper conventions. Keep `_shellbox_` reserved for loader internals.
+  personal helper conventions. Keep `_vitcsh_` reserved for loader internals.
 
 Examples load before personal domains; domains and files load in byte-sorted
 order. Later definitions or links of the same kind take precedence. Keep helper

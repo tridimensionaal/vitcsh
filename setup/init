@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-_shellbox_detect_source_path() {
+_vitcsh_detect_source_path() {
     local source_path
 
     # local path for zsh when script is sourced
@@ -26,22 +26,22 @@ _shellbox_detect_source_path() {
     printf "%s\n" "$source_path"
 }
 
-_shellbox_set_directory() {
+_vitcsh_set_directory() {
     local source_path
-    source_path="$(_shellbox_detect_source_path)" || {
-        printf "setup/init: unable to determine SHELLBOX_DIR\n" >&2
+    source_path="$(_vitcsh_detect_source_path)" || {
+        printf "setup/init: unable to determine VITCSH_DIR\n" >&2
         return 1
     }
 
     # resolve project root relative to this file.
-    SHELLBOX_DIR="$(realpath -e -- "$(dirname -- "$source_path")/..")" || return
-    export SHELLBOX_DIR
+    VITCSH_DIR="$(realpath -e -- "$(dirname -- "$source_path")/..")" || return
+    export VITCSH_DIR
 }
 
-_shellbox_ensure_bin_path() {
-    local bin_dir="$SHELLBOX_DIR/bin"
+_vitcsh_ensure_bin_path() {
+    local bin_dir="$VITCSH_DIR/bin"
     if [[ -L "$bin_dir" || (-e "$bin_dir" && ! -d "$bin_dir") ]]; then
-        printf 'shellbox: bin must be a directory reserved for generated links: %s\n' "$bin_dir" >&2
+        printf 'vitcsh: bin must be a directory reserved for generated links: %s\n' "$bin_dir" >&2
         return 1
     fi
     # ensure a bin directory exists for symlinked scripts
@@ -60,8 +60,8 @@ _shellbox_ensure_bin_path() {
     export PATH
 }
 
-_shellbox_clear_script_links() {
-    local bin_dir="$SHELLBOX_DIR/bin"
+_vitcsh_clear_script_links() {
+    local bin_dir="$VITCSH_DIR/bin"
     local link
     # bin/ is generated output. Unlink entries without touching their targets.
     while IFS= read -r -d '' link; do
@@ -69,9 +69,9 @@ _shellbox_clear_script_links() {
     done < <(find "$bin_dir" -maxdepth 1 -type l -print0)
 }
 
-_shellbox_link_scripts() {
+_vitcsh_link_scripts() {
     local scripts_dir=$1
-    local bin_dir="$SHELLBOX_DIR/bin"
+    local bin_dir="$VITCSH_DIR/bin"
     local script
     local first
     local script_name
@@ -89,7 +89,7 @@ _shellbox_link_scripts() {
         '#!'*)
             script_name="$(basename "$script")"
             if [[ -e "$bin_dir/$script_name" && ! -L "$bin_dir/$script_name" ]]; then
-                printf 'shellbox: refusing to replace a non-symlink in bin: %s\n' "$bin_dir/$script_name" >&2
+                printf 'vitcsh: refusing to replace a non-symlink in bin: %s\n' "$bin_dir/$script_name" >&2
                 result=1
                 continue
             fi
@@ -102,7 +102,7 @@ _shellbox_link_scripts() {
     return "$result"
 }
 
-_shellbox_source_functions() {
+_vitcsh_source_functions() {
     local functions_dir=$1
     local func_file
     local first
@@ -126,14 +126,14 @@ _shellbox_source_functions() {
         # shellcheck source=/dev/null
         . "$func_file" || {
             result=$?
-            printf 'shellbox: %s returned %s\n' "$func_file" "$result" >&2
+            printf 'vitcsh: %s returned %s\n' "$func_file" "$result" >&2
         }
     done < <(find "$functions_dir" -type d -name .git -prune -o \
         -type f -print0 | LC_ALL=C sort -z)
     return "$result"
 }
 
-_shellbox_source_aliases() {
+_vitcsh_source_aliases() {
     local alias_file=$1
     local result=0
 
@@ -144,12 +144,12 @@ _shellbox_source_aliases() {
     # shellcheck source=/dev/null
     . "$alias_file" || {
         result=$?
-        printf 'shellbox: %s returned %s\n' "$alias_file" "$result" >&2
+        printf 'vitcsh: %s returned %s\n' "$alias_file" "$result" >&2
     }
     return "$result"
 }
 
-_shellbox_load_domains() {
+_vitcsh_load_domains() {
     local domains_dir=$1 domain_dir
     local -a domain_dirs=()
     local result=0
@@ -160,18 +160,18 @@ _shellbox_load_domains() {
         -type d ! -name .git -print0 | LC_ALL=C sort -z)
 
     for domain_dir in "${domain_dirs[@]}"; do
-        _shellbox_link_scripts "$domain_dir/scripts" || result=$?
+        _vitcsh_link_scripts "$domain_dir/scripts" || result=$?
     done
     for domain_dir in "${domain_dirs[@]}"; do
-        _shellbox_source_functions "$domain_dir/functions" || result=$?
+        _vitcsh_source_functions "$domain_dir/functions" || result=$?
     done
     for domain_dir in "${domain_dirs[@]}"; do
-        _shellbox_source_aliases "$domain_dir/aliases" || result=$?
+        _vitcsh_source_aliases "$domain_dir/aliases" || result=$?
     done
     return "$result"
 }
 
-_shellbox_init() {
+_vitcsh_init() {
     local load_examples=0
     local domains_dir
     local result=0
@@ -183,32 +183,32 @@ _shellbox_init() {
         esac
     fi
 
-    if ! _shellbox_set_directory; then
+    if ! _vitcsh_set_directory; then
         return 1
     fi
 
-    if ((load_examples)) && [[ ! -d "$SHELLBOX_DIR/example-domains" ]]; then
-        printf 'shellbox: bundled examples not found: %s\n' "$SHELLBOX_DIR/example-domains" >&2
+    if ((load_examples)) && [[ ! -d "$VITCSH_DIR/example-domains" ]]; then
+        printf 'vitcsh: bundled examples not found: %s\n' "$VITCSH_DIR/example-domains" >&2
         result=1
         load_examples=0
     fi
 
     # wire up PATH, links, and shell helpers.
-    mkdir -p -- "$SHELLBOX_DIR/domains" || return $?
-    domains_dir=$(realpath -e -- "$SHELLBOX_DIR/domains") || return $?
-    _shellbox_ensure_bin_path || return $?
-    # Remember selected sources so shellbox-list inventories the same roots.
-    _shellbox_domain_roots=()
+    mkdir -p -- "$VITCSH_DIR/domains" || return $?
+    domains_dir=$(realpath -e -- "$VITCSH_DIR/domains") || return $?
+    _vitcsh_ensure_bin_path || return $?
+    # Remember selected sources so vitcsh-list inventories the same roots.
+    _vitcsh_domain_roots=()
     if ((load_examples)); then
-        _shellbox_domain_roots+=("$SHELLBOX_DIR/example-domains")
+        _vitcsh_domain_roots+=("$VITCSH_DIR/example-domains")
     fi
-    _shellbox_domain_roots+=("$domains_dir")
-    _shellbox_source_functions "$SHELLBOX_DIR/setup/functions" || result=$?
-    _shellbox_clear_script_links || return $?
-    for domains_dir in "${_shellbox_domain_roots[@]}"; do
-        _shellbox_load_domains "$domains_dir" || result=$?
+    _vitcsh_domain_roots+=("$domains_dir")
+    _vitcsh_source_functions "$VITCSH_DIR/setup/functions" || result=$?
+    _vitcsh_clear_script_links || return $?
+    for domains_dir in "${_vitcsh_domain_roots[@]}"; do
+        _vitcsh_load_domains "$domains_dir" || result=$?
     done
     return "$result"
 }
 
-_shellbox_init "$@"
+_vitcsh_init "$@"

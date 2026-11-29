@@ -1,6 +1,6 @@
-# Shellbox
+# Vitcsh
 
-Shellbox organizes personal shell helpers into domains: folders containing
+Vitcsh organizes personal shell helpers into domains: folders containing
 related aliases, functions, and scripts. Keep your helpers in `domains/`:
 
 ```text
@@ -13,18 +13,18 @@ domains/
         └── gh-init
 ```
 
-Shellbox sources aliases and functions into your shell and links executable
+Vitcsh sources aliases and functions into your shell and links executable
 scripts into `bin/`, which it adds to `PATH`. Edit the files in `domains/`;
 `bin/` is generated.
 
 ## Setup
 
-Shellbox targets Linux with GNU utilities. Zsh is the primary shell; the
+Vitcsh targets Linux with GNU utilities. Zsh is the primary shell; the
 installer uses Bash.
 
 ```sh
-git clone https://github.com/tridimensionaal/shellbox.git "$HOME/.shellbox"
-cd "$HOME/.shellbox"
+git clone https://github.com/tridimensionaal/shellbox.git "$HOME/.vitcsh"
+cd "$HOME/.vitcsh"
 ./setup.sh
 ```
 
@@ -73,7 +73,7 @@ scripts need a shebang and executable permission.
 
 Open a new shell after adding, removing, or renaming helpers. Re-sourcing
 refreshes script links but leaves old aliases and functions defined.
-Run `shellbox-list` to list helpers from the loaded domains.
+Run `vitcsh-list` to list helpers from the loaded domains.
 
 ## Examples
 
@@ -115,7 +115,7 @@ git pull --ff-only
 Open a new shell afterward. Personal helpers in `domains/` are ignored by Git;
 keep your own backup or version history for them.
 
-To uninstall, remove Shellbox's marked block from your startup file, preserve
+To uninstall, remove Vitcsh's marked block from your startup file, preserve
 your `domains/` directory, then delete the installation. Restart your shell.
 
 ## License

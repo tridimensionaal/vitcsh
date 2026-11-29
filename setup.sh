@@ -2,8 +2,11 @@
 
 set -euo pipefail
 
-START_MARKER="# ---start_of_shellbox_setup---"
-END_MARKER="# ---end_of_shellbox_setup---"
+START_MARKER="# ---start_of_vitcsh_setup---"
+END_MARKER="# ---end_of_vitcsh_setup---"
+# Recognize existing installations when replacing the managed block.
+LEGACY_START_MARKER="# ---start_of_shellbox_setup---"
+LEGACY_END_MARKER="# ---end_of_shellbox_setup---"
 shell_override=""
 rc_override=""
 dry_run=0
@@ -94,10 +97,10 @@ discover_zdotdir() {
     fi
 
     if command -v zsh >/dev/null 2>&1; then
-        output=$(zsh -c 'printf "\n__SHELLBOX_ZDOTDIR__%s\n" "${ZDOTDIR:-$HOME}"') || true
+        output=$(zsh -c 'printf "\n__VITCSH_ZDOTDIR__%s\n" "${ZDOTDIR:-$HOME}"') || true
         discovered=$(awk '
-            index($0, "__SHELLBOX_ZDOTDIR__") == 1 {
-                value = substr($0, length("__SHELLBOX_ZDOTDIR__") + 1)
+            index($0, "__VITCSH_ZDOTDIR__") == 1 {
+                value = substr($0, length("__VITCSH_ZDOTDIR__") + 1)
             }
             END { print value }
         ' <<<"$output")
@@ -118,12 +121,13 @@ marker_state() {
         return 0
     fi
 
-    awk -v start="$START_MARKER" -v end="$END_MARKER" '
-        $0 == start {
+    awk -v start="$START_MARKER" -v end="$END_MARKER" \
+        -v legacy_start="$LEGACY_START_MARKER" -v legacy_end="$LEGACY_END_MARKER" '
+        $0 == start || $0 == legacy_start {
             starts++
             if (ends > 0) malformed = 1
         }
-        $0 == end {
+        $0 == end || $0 == legacy_end {
             ends++
             if (starts != 1 || ends != 1) malformed = 1
         }
@@ -250,7 +254,7 @@ print_managed_block() {
     local init_path=$1
 
     printf '%s\n' "$START_MARKER"
-    printf '%s\n' '# managed by Shellbox (do not edit inside this block)'
+    printf '%s\n' '# managed by Vitcsh (do not edit inside this block)'
     quote_source_path "$init_path"
     printf '%s\n' "$END_MARKER"
 }
@@ -276,12 +280,12 @@ render_updated_file() {
 
     : >"$output_file"
     while IFS= read -r line || [[ -n "$line" ]]; do
-        if [[ "$line" == "$START_MARKER" ]]; then
+        if [[ "$line" == "$START_MARKER" || "$line" == "$LEGACY_START_MARKER" ]]; then
             print_managed_block "$init_path" >>"$output_file"
             in_block=1
             continue
         fi
-        if [[ "$line" == "$END_MARKER" ]]; then
+        if [[ "$line" == "$END_MARKER" || "$line" == "$LEGACY_END_MARKER" ]]; then
             in_block=0
             continue
         fi
@@ -313,7 +317,7 @@ install_block() {
         printf 'resolved symlink target %s\n' "$resolved_path"
     fi
 
-    tmp_file=$(mktemp "$target_dir/.shellbox-setup.XXXXXX")
+    tmp_file=$(mktemp "$target_dir/.vitcsh-setup.XXXXXX")
     if [[ -e "$resolved_path" ]]; then
         chmod --reference="$resolved_path" "$tmp_file"
     fi

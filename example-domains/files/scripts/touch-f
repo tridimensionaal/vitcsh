@@ -56,7 +56,7 @@ EOF
         ;;
     esac
 
-    # A literal template: generated commands have no dependency on Shellbox.
+    # A literal template: generated commands have no dependency on Vitcsh.
     cat >"$file_name" <<'BASH'
 #!/usr/bin/env bash
 

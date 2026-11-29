@@ -25,7 +25,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install --yes zsh xz-utils
-          tool_dir="$RUNNER_TEMP/shellbox-tools"
+          tool_dir="$RUNNER_TEMP/vitcsh-tools"
           mkdir -p "$tool_dir"
           curl --fail --silent --show-error --location --retry 3 \
             "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" \

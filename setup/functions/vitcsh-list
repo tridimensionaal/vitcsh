@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 
-shellbox-list() {
+vitcsh-list() {
     local domain_name domain_names
     local root_dir alias_file alias_lines
     local item_dir item_path first_line item
     local function_names script_names
     # Selected by setup/init; the array is shared with the loader.
     # shellcheck disable=SC2154
-    local -a domain_roots=("${_shellbox_domain_roots[@]}")
+    local -a domain_roots=("${_vitcsh_domain_roots[@]}")
 
     domain_names=$(
         {
@@ -126,7 +126,7 @@ shellbox-list() {
             if (category_row) is_last[category_row] = 1
             if (item_row) is_last[item_row] = 1
 
-            print "shellbox"
+            print "vitcsh"
 
             for (i = 1; i <= NR; i++) {
                 kind = substr(row[i], 1, 1)

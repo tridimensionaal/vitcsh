@@ -6,7 +6,7 @@ print_usage() {
     cat <<'EOF'
 usage: check.sh [--] [FILE ...]
 
-Check shell syntax, formatting, lint, and Shellbox file structure.
+Check shell syntax, formatting, lint, and Vitcsh file structure.
 With no files, check tracked and unignored new shell files in this repository.
 Pass paths explicitly to check ignored personal helpers in domains/.
 Scripts using other interpreters are skipped.
