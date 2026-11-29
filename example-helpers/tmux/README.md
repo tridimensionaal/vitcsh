@@ -1,4 +1,4 @@
-# Tmux domain
+# Tmux
 
 Helpers for starting tmux workflows.
 

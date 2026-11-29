@@ -1,4 +1,4 @@
-# Processes domain
+# Processes
 
 Shell helpers for inspecting and managing processes.
 The termination helper requires Bash and Linux `pgrep` (procps-ng, with
@@ -77,10 +77,10 @@ unused port produces only the column headings and exits successfully. Run
 
 ## Enable
 
-Run `./setup.sh --with-examples`, or copy only this domain:
+Run `./setup.sh --with-examples`, or copy only these helpers:
 
 ```sh
-cp -R example-domains/processes domains/processes
+cp -R example-helpers/processes helpers/processes
 ```
 
 Then open a new shell.

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 
 vitcsh-list() {
-    local domain_name domain_names
+    local group_name group_names
     local root_dir alias_file alias_lines
     local item_dir item_path first_line item
     local function_names script_names
     # Selected by setup/init; the array is shared with the loader.
     # shellcheck disable=SC2154
-    local -a domain_roots=("${_vitcsh_domain_roots[@]}")
+    local -a helper_roots=("${_vitcsh_helper_roots[@]}")
 
-    domain_names=$(
+    group_names=$(
         {
-            for root_dir in "${domain_roots[@]}"; do
+            for root_dir in "${helper_roots[@]}"; do
                 [[ -d "$root_dir" ]] || continue
                 find "$root_dir" -mindepth 1 -maxdepth 1 -type d \
                     ! -name .git -printf '%f\n'
@@ -20,13 +20,13 @@ vitcsh-list() {
     )
 
     {
-        while IFS= read -r domain_name; do
-            [[ -n "$domain_name" ]] || continue
+        while IFS= read -r group_name; do
+            [[ -n "$group_name" ]] || continue
 
             alias_lines=$(
                 {
-                    for root_dir in "${domain_roots[@]}"; do
-                        alias_file="$root_dir/$domain_name/aliases"
+                    for root_dir in "${helper_roots[@]}"; do
+                        alias_file="$root_dir/$group_name/aliases"
                         [[ -f "$alias_file" ]] || continue
                         awk '
                             {
@@ -41,8 +41,8 @@ vitcsh-list() {
 
             function_names=$(
                 {
-                    for root_dir in "${domain_roots[@]}"; do
-                        item_dir="$root_dir/$domain_name/functions"
+                    for root_dir in "${helper_roots[@]}"; do
+                        item_dir="$root_dir/$group_name/functions"
                         [[ -d "$item_dir" ]] || continue
                         while IFS= read -r -d '' item_path; do
                             IFS= read -r first_line <"$item_path" || continue
@@ -60,8 +60,8 @@ vitcsh-list() {
 
             script_names=$(
                 {
-                    for root_dir in "${domain_roots[@]}"; do
-                        item_dir="$root_dir/$domain_name/scripts"
+                    for root_dir in "${helper_roots[@]}"; do
+                        item_dir="$root_dir/$group_name/scripts"
                         [[ -d "$item_dir" ]] || continue
                         while IFS= read -r -d '' item_path; do
                             [[ -x "$item_path" ]] || continue
@@ -79,7 +79,7 @@ vitcsh-list() {
                 continue
             fi
 
-            printf 'D\t%s\n' "$domain_name"
+            printf 'D\t%s\n' "$group_name"
 
             if [[ -n "$alias_lines" ]]; then
                 printf 'C\taliases\n'
@@ -101,7 +101,7 @@ vitcsh-list() {
                     [[ -n "$item" ]] && printf 'I\t%s\n' "$item"
                 done <<<"$script_names"
             fi
-        done <<<"$domain_names"
+        done <<<"$group_names"
     } | awk '
         {
             row[NR] = $0
@@ -112,7 +112,7 @@ vitcsh-list() {
                 if (item_row) is_last[item_row] = 1
                 category_row = 0
                 item_row = 0
-                domain_row = NR
+                group_row = NR
             } else if (kind == "C") {
                 if (item_row) is_last[item_row] = 1
                 item_row = 0
@@ -122,7 +122,7 @@ vitcsh-list() {
             }
         }
         END {
-            if (domain_row) is_last[domain_row] = 1
+            if (group_row) is_last[group_row] = 1
             if (category_row) is_last[category_row] = 1
             if (item_row) is_last[item_row] = 1
 
@@ -131,20 +131,20 @@ vitcsh-list() {
             for (i = 1; i <= NR; i++) {
                 kind = substr(row[i], 1, 1)
                 value = substr(row[i], 3)
-                domain_prefix = domain_is_last ? "    " : "│   "
+                group_prefix = group_is_last ? "    " : "│   "
 
                 if (kind == "D") {
-                    domain_is_last = is_last[i]
-                    connector = domain_is_last ? "└── " : "├── "
+                    group_is_last = is_last[i]
+                    connector = group_is_last ? "└── " : "├── "
                     print connector value
                 } else if (kind == "C") {
                     category_is_last = is_last[i]
                     connector = category_is_last ? "└── " : "├── "
-                    print domain_prefix connector value
+                    print group_prefix connector value
                 } else {
                     category_prefix = category_is_last ? "    " : "│   "
                     connector = is_last[i] ? "└── " : "├── "
-                    print domain_prefix category_prefix connector value
+                    print group_prefix category_prefix connector value
                 }
             }
         }

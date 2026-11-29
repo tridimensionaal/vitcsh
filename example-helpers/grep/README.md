@@ -1,4 +1,4 @@
-# Grep domain
+# Grep
 
 Small `grep`-based helpers.
 

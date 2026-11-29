@@ -1,4 +1,4 @@
-# Navigation domain
+# Navigation
 
 Helpers for moving around the filesystem.
 

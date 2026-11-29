@@ -19,8 +19,8 @@ usage: setup.sh [--shell zsh|bash] [--rc-file PATH] [--dry-run] [--with-examples
 
 set up shell initialization for this repo by sourcing setup/init
 
---with-examples also loads the bundled example domains
-personal helpers live in this repo's domains/ directory
+--with-examples also loads the bundled example helpers
+personal helpers live in this repo's helpers/ directory
 EOF
 }
 
@@ -238,7 +238,7 @@ resolve_target() {
 
 quote_source_path() {
     local init_path=$1
-    local init_arg=" --domains-only"
+    local init_arg=" --helpers-only"
 
     if ((load_examples)); then
         init_arg=" --with-examples"
@@ -302,7 +302,7 @@ install_block() {
     local resolved_path
     local target_dir
     local rendered_state
-    local mode="domains-only"
+    local mode="helpers-only"
 
     if ((load_examples)); then
         mode="with-examples"
@@ -349,7 +349,7 @@ main() {
     local init_path
     local state
     local action
-    local mode="domains-only"
+    local mode="helpers-only"
     local resolved_path
 
     trap cleanup_temp EXIT HUP INT TERM
@@ -395,7 +395,7 @@ main() {
         return 0
     fi
 
-    mkdir -p -- "$repo_root/domains"
+    mkdir -p -- "$repo_root/helpers"
     install_block "$rc_file" "$init_path" "$state"
 }
 

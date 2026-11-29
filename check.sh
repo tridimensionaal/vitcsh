@@ -8,7 +8,7 @@ usage: check.sh [--] [FILE ...]
 
 Check shell syntax, formatting, lint, and Vitcsh file structure.
 With no files, check tracked and unignored new shell files in this repository.
-Pass paths explicitly to check ignored personal helpers in domains/.
+Pass paths explicitly to check ignored personal helpers in helpers/.
 Scripts using other interpreters are skipped.
 
 Requires Git, Bash, Zsh, awk, ShellCheck, and shfmt. Does not execute helpers.

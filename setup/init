@@ -137,38 +137,38 @@ _vitcsh_source_aliases() {
     return "$result"
 }
 
-_vitcsh_load_domains() {
-    local domains_dir=$1 domain_dir
+_vitcsh_load_helpers() {
+    local helpers_dir=$1 group_dir
     local bin_dir=$2
-    local -a domain_dirs=()
+    local -a group_dirs=()
     local result=0
 
-    while IFS= read -r -d '' domain_dir; do
-        domain_dirs+=("$domain_dir")
-    done < <(find "$domains_dir" -mindepth 1 -maxdepth 1 \
+    while IFS= read -r -d '' group_dir; do
+        group_dirs+=("$group_dir")
+    done < <(find "$helpers_dir" -mindepth 1 -maxdepth 1 \
         -type d ! -name .git -print0 | LC_ALL=C sort -z)
 
-    for domain_dir in "${domain_dirs[@]}"; do
-        _vitcsh_link_scripts "$domain_dir/scripts" "$bin_dir" || result=$?
+    for group_dir in "${group_dirs[@]}"; do
+        _vitcsh_link_scripts "$group_dir/scripts" "$bin_dir" || result=$?
     done
-    for domain_dir in "${domain_dirs[@]}"; do
-        _vitcsh_source_functions "$domain_dir/functions" || result=$?
+    for group_dir in "${group_dirs[@]}"; do
+        _vitcsh_source_functions "$group_dir/functions" || result=$?
     done
-    for domain_dir in "${domain_dirs[@]}"; do
-        _vitcsh_source_aliases "$domain_dir/aliases" || result=$?
+    for group_dir in "${group_dirs[@]}"; do
+        _vitcsh_source_aliases "$group_dir/aliases" || result=$?
     done
     return "$result"
 }
 
 _vitcsh_init() {
     local load_examples=0
-    local source_path repo_root bin_dir domains_dir
+    local source_path repo_root bin_dir helpers_dir
     local result=0
 
     if [[ "$#" -eq 1 ]]; then
         case "${1:-}" in
         --with-examples) load_examples=1 ;;
-        --domains-only) ;;
+        --helpers-only | --domains-only) ;; # Accept existing startup lines.
         esac
     fi
 
@@ -179,26 +179,26 @@ _vitcsh_init() {
     repo_root="$(realpath -e -- "$(dirname -- "$source_path")/..")" || return $?
     bin_dir="$repo_root/bin"
 
-    if ((load_examples)) && [[ ! -d "$repo_root/example-domains" ]]; then
-        printf 'vitcsh: bundled examples not found: %s\n' "$repo_root/example-domains" >&2
+    if ((load_examples)) && [[ ! -d "$repo_root/example-helpers" ]]; then
+        printf 'vitcsh: bundled examples not found: %s\n' "$repo_root/example-helpers" >&2
         result=1
         load_examples=0
     fi
 
     # wire up PATH, links, and shell helpers.
-    mkdir -p -- "$repo_root/domains" || return $?
-    domains_dir=$(realpath -e -- "$repo_root/domains") || return $?
+    mkdir -p -- "$repo_root/helpers" || return $?
+    helpers_dir=$(realpath -e -- "$repo_root/helpers") || return $?
     _vitcsh_ensure_bin_path "$bin_dir" || return $?
     # Remember selected sources so vitcsh-list inventories the same roots.
-    _vitcsh_domain_roots=()
+    _vitcsh_helper_roots=()
     if ((load_examples)); then
-        _vitcsh_domain_roots+=("$repo_root/example-domains")
+        _vitcsh_helper_roots+=("$repo_root/example-helpers")
     fi
-    _vitcsh_domain_roots+=("$domains_dir")
+    _vitcsh_helper_roots+=("$helpers_dir")
     _vitcsh_source_functions "$repo_root/setup/functions" || result=$?
     _vitcsh_clear_script_links "$bin_dir" || return $?
-    for domains_dir in "${_vitcsh_domain_roots[@]}"; do
-        _vitcsh_load_domains "$domains_dir" "$bin_dir" || result=$?
+    for helpers_dir in "${_vitcsh_helper_roots[@]}"; do
+        _vitcsh_load_helpers "$helpers_dir" "$bin_dir" || result=$?
     done
     return "$result"
 }

@@ -1,4 +1,4 @@
-# Files domain
+# Files
 
 File and clipboard related helpers.
 
@@ -41,7 +41,7 @@ touch-f script
 touch-f script.py
 touch-f app.js
 touch-f tool.sh
-touch-f domains/files/scripts/my-command
+touch-f helpers/files/scripts/my-command
 ```
 
 Create the parent directory first. Existing files and symlinks are refused.
@@ -49,7 +49,7 @@ Use `touch-f -- -filename` for a filename starting with `-`.
 
 ## Functions
 
-No functions in this domain yet.
+No functions here yet.
 
 ## Aliases
 

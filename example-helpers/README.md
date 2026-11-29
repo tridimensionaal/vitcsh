@@ -1,13 +1,13 @@
-# Example domains
+# Example helpers
 
-These are the domains from my own shell setup. Each one can include scripts,
-functions, and aliases, and can be copied into `domains/` as a starting point.
-They are optional recipes, not a dependency of the loader. Copy selected domains
-into your personal directory and review their platform and program requirements.
+These are helpers from my own shell setup, grouped by purpose. Copy folders or
+selected files into the same layout under `helpers/`, and review their platform
+and program requirements.
 The core Bash starter in [templates/script](../templates/script) is available
 without enabling any examples.
 
-## Available domains
+## Available groups
+
 - [files](./files/README.md): file and clipboard helpers.
 - [git](./git/README.md): shortcuts for common Git commands.
 - [navigation](./navigation/README.md): filesystem navigation helpers.

@@ -1,6 +1,6 @@
 # Working on Vitcsh
 
-Vitcsh's main workflow is creating personal shell helpers in `domains/`.
+Vitcsh's main workflow is creating personal shell helpers in `helpers/`.
 When asked to write a helper, create ordinary files whose behavior the user can
 review directly. Favor small, explicit implementations over new settings,
 shared abstractions, or changes to the loader. The README explains using the
@@ -9,44 +9,44 @@ project without agent-specific framing; keep authoring instructions here.
 `setup.sh` installs a source line; `setup/init` sources aliases/functions and
 links scripts into `bin/`. Zsh is the main target; keep Bash support where simple.
 
-- `example-domains/`: versioned helpers and domain documentation.
-- `domains/`: ignored personal helpers in this repository; do not change these
+- `example-helpers/`: versioned helpers and their documentation.
+- `helpers/`: ignored personal helpers in this repository; do not change these
   unless requested. Keep this location fixed rather than adding configuration.
 - `setup/`: loader and built-in shell functions. `bin/` is generated.
   Keep startup-only paths local and pass them explicitly between loader functions.
 - `templates/`: the standalone Bash starter. This `AGENTS.md` also defines
   personal helper conventions. Keep `_vitcsh_` reserved for loader internals.
 
-Examples load before personal domains; domains and files load in byte-sorted
+Examples load before personal helpers; folders and files load in byte-sorted
 order. Later definitions or links of the same kind take precedence. Keep helper
-names unique across domains and avoid alias/function name collisions.
+names unique across folders and avoid alias/function name collisions.
 
 ## Create or update a helper
 
-1. Look for an existing helper and related examples first. `domains/` is
+1. Look for an existing helper and related examples first. `helpers/` is
    Git-ignored; when it exists, list its files with
-   `rg --files --hidden --no-ignore -g '!.git' domains/`.
+   `rg --files --hidden --no-ignore -g '!.git' helpers/`.
 2. Choose the form below and read its linked example. For Bash scripts, copy
    [templates/script](templates/script) and adapt it to the requested command.
-3. Keep changes scoped to the requested helper and relevant domain documentation.
+3. Keep changes scoped to the requested helper and relevant documentation.
 4. Check every changed helper by explicit path, for example
-   `./check.sh domains/files/scripts/my-command`. The no-argument check skips
+   `./check.sh helpers/files/scripts/my-command`. The no-argument check skips
    ignored personal helpers. Report missing tools or partial verification.
 5. Read back the changed files; ignored helpers do not appear in `git diff`.
    Summarize their paths, dependencies, side effects, and verification.
 
 ## Choose the smallest appropriate helper
 
-- **Alias** (`DOMAIN/aliases`): a fixed command shortcut, without argument
-  handling or control flow. Example: [Git aliases](example-domains/git/aliases).
-- **Function** (`DOMAIN/functions/NAME`): must affect the calling shell
+- **Alias** (`helpers/GROUP/aliases`): a fixed command shortcut, without argument
+  handling or control flow. Example: [Git aliases](example-helpers/git/aliases).
+- **Function** (`helpers/GROUP/functions/COMMAND`): must affect the calling shell
   (`cd`, environment activation, jobs), needs unexported shell state such as
   history, or is a tiny argument-forwarding wrapper. The file is sourced and
   defines the function matching its filename. Example:
-  [pj](example-domains/navigation/functions/pj), which changes directory.
-- **Script** (`DOMAIN/scripts/NAME`): independent work, especially commands
-  with validation, options, pipelines, or several steps. Example:
-  [port-owner](example-domains/processes/scripts/port-owner).
+  [pj](example-helpers/navigation/functions/pj), which changes directory.
+- **Script** (`helpers/GROUP/scripts/COMMAND`): independent work, especially
+  commands with validation, options, pipelines, or several steps. Example:
+  [port-owner](example-helpers/processes/scripts/port-owner).
   Filenames become commands; omit `.sh` here.
 
 ## Script format
@@ -70,7 +70,7 @@ names unique across domains and avoid alias/function name collisions.
   do not make ordinary commands depend on the loader or a shared CLI library.
 - Set executable permissions at creation time. Startup must not change them.
   `bin/` is reserved for generated symlinks, never personal source files.
-- Domain function/alias files must not enable global strict mode, call `exit`,
+- Sourced function/alias files must not enable global strict mode, call `exit`,
   or run the helper at load time. Use a Zsh shebang for Zsh-only functions.
   Keep compatible functions usable from both shells. Use `if` for optional
   initialization: sourced-file failures are reported while other files load.
@@ -81,10 +81,10 @@ parser generation. A few explicit lines are preferable to another abstraction.
 
 ## Keep changes simple
 
-- Preserve the ordinary-file domain layout and the small loader. Prefer plain
+- Preserve the ordinary-file helper layout and the small loader. Prefer plain
   shell code to frameworks, manifests, generated parsers, or new runtime
   dependencies.
-- Update the relevant domain README when a command or requirement changes.
+- Update the relevant folder's README when a command or requirement changes.
 - Core currently targets Linux/GNU tools with Zsh as the primary shell. Keep
   Bash support where simple; do not imply macOS support from Zsh syntax alone.
 - For core shell changes, run `./check.sh`. It performs static checks without

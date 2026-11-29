@@ -1,2 +1,4 @@
 bin/
+/helpers/
+# Keep personal files in the previous location ignored in existing checkouts.
 /domains/

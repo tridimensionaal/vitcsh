@@ -1,4 +1,4 @@
-# Git domain
+# Git
 
 Short helpers for common Git commands.
 
