@@ -137,6 +137,13 @@ definitions or links of the same kind replace earlier ones. Examples load
 before personal helpers. Domain names organize files; they do not namespace
 commands. Normal shell precedence between aliases, functions, and PATH still
 applies; `type -a NAME` shows how the shell resolves a particular name.
+Avoid an alias and function with the same name: alias expansion can interfere
+with function declarations.
+
+When a sourced file fails, Shellbox reports its path and status, continues
+loading the remaining helpers, and returns a nonzero status. A script-link
+collision also leaves other helpers available. Errors preparing the core or
+personal directory stop initialization.
 
 `shellbox-list` inventories the selected sources, not every definition already
 in the running shell. It skips Zsh-only functions in Bash and scripts without
@@ -184,6 +191,8 @@ invoking it; do not call `exit` or enable global strict mode. Use `return` for
 failures. The shebang helps editors identify the
 shell syntax, and Shellbox uses it to recognize function files. A `zsh`
 shebang also tells Shellbox to skip that file when running under Bash.
+Use `if` for optional initialization; a final failing `command -v ... && ...`
+also makes a sourced file return a failure status.
 
 Files under `scripts/` are standalone executables with a shebang. Their
 filenames become commands on `PATH`; the loader also accepts non-shell

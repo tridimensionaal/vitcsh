@@ -38,6 +38,8 @@ Copy it, then edit its help and body. Finished scripts run without Shellbox.
 Function files have a Bash shebang, or a Zsh shebang for Zsh-only syntax.
 They define the matching function without invoking it. Do not call `exit` or
 enable global strict mode in sourced files. Use `return` for failures.
+Use `if` for optional initialization; a final failing `command -v ... && ...`
+returns an error. Shellbox reports sourced-file errors and loads other files.
 
 ## Review and verification
 

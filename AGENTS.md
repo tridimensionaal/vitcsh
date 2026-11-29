@@ -48,7 +48,8 @@ source line; `setup/init` sources aliases/functions and links scripts into
   `bin/` is reserved for generated symlinks, never personal source files.
 - Domain function/alias files must not enable global strict mode, call `exit`,
   or run the helper at load time. Use a Zsh shebang for Zsh-only functions.
-  Keep compatible functions usable from both shells.
+  Keep compatible functions usable from both shells. Use `if` for optional
+  initialization: sourced-file failures are reported while other files load.
 
 `templates/script` is the core Bash starter. Reuse happens when copying the file,
 so each command stays readable on its own, without runtime library lookup or

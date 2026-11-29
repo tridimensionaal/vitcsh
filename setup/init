@@ -94,6 +94,7 @@ _shellbox_link_scripts() {
     local script
     local first
     local script_name
+    local result=0
 
     if [[ ! -d "$scripts_dir" ]]; then
         return 0
@@ -108,20 +109,23 @@ _shellbox_link_scripts() {
             script_name="$(basename "$script")"
             if [[ -e "$bin_dir/$script_name" && ! -L "$bin_dir/$script_name" ]]; then
                 printf 'shellbox: refusing to replace a non-symlink in bin: %s\n' "$bin_dir/$script_name" >&2
-                return 1
+                result=1
+                continue
             fi
-            ln -sfn "$script" "$bin_dir/$script_name" || return
+            ln -sfn "$script" "$bin_dir/$script_name" || result=$?
             ;;
         esac
     done < <(find "$scripts_dir" -type d -name .git -prune -o \
         -type f -print0 | LC_ALL=C sort -z)
 
+    return "$result"
 }
 
 _shellbox_source_functions() {
     local functions_dir=$1
     local func_file
     local first
+    local result=0
 
     if [[ ! -d "$functions_dir" ]]; then
         return 0
@@ -139,25 +143,35 @@ _shellbox_source_functions() {
         esac
 
         # shellcheck source=/dev/null
-        . "$func_file" || return $?
+        . "$func_file" || {
+            result=$?
+            printf 'shellbox: %s returned %s\n' "$func_file" "$result" >&2
+        }
     done < <(find "$functions_dir" -type d -name .git -prune -o \
         -type f -print0 | LC_ALL=C sort -z)
+    return "$result"
 }
 
 _shellbox_source_aliases() {
     local alias_file=$1
+    local result=0
 
     if [[ ! -f "$alias_file" || -L "$alias_file" ]]; then
         return 0
     fi
 
     # shellcheck source=/dev/null
-    . "$alias_file"
+    . "$alias_file" || {
+        result=$?
+        printf 'shellbox: %s returned %s\n' "$alias_file" "$result" >&2
+    }
+    return "$result"
 }
 
 _shellbox_load_domains() {
     local domains_dir=$1 domain_dir
     local -a domain_dirs=()
+    local result=0
 
     while IFS= read -r -d '' domain_dir; do
         domain_dirs+=("$domain_dir")
@@ -165,19 +179,21 @@ _shellbox_load_domains() {
         -type d ! -name .git -print0 | LC_ALL=C sort -z)
 
     for domain_dir in "${domain_dirs[@]}"; do
-        _shellbox_link_scripts "$domain_dir/scripts" || return $?
+        _shellbox_link_scripts "$domain_dir/scripts" || result=$?
     done
     for domain_dir in "${domain_dirs[@]}"; do
-        _shellbox_source_functions "$domain_dir/functions" || return $?
+        _shellbox_source_functions "$domain_dir/functions" || result=$?
     done
     for domain_dir in "${domain_dirs[@]}"; do
-        _shellbox_source_aliases "$domain_dir/aliases" || return $?
+        _shellbox_source_aliases "$domain_dir/aliases" || result=$?
     done
+    return "$result"
 }
 
 _shellbox_init() {
     local load_examples=0
     local domains_dir personal_dir
+    local result=0
 
     if [[ "$#" -eq 1 ]]; then
         case "${1:-}" in
@@ -192,7 +208,8 @@ _shellbox_init() {
 
     if ((load_examples)) && [[ ! -d "$SHELLBOX_DIR/example-domains" ]]; then
         printf 'shellbox: bundled examples not found: %s\n' "$SHELLBOX_DIR/example-domains" >&2
-        return 1
+        result=1
+        load_examples=0
     fi
 
     # wire up PATH, links, and shell helpers.
@@ -204,12 +221,12 @@ _shellbox_init() {
         _shellbox_domain_roots+=("$SHELLBOX_DIR/example-domains")
     fi
     _shellbox_domain_roots+=("$personal_dir")
-    _shellbox_source_functions "$SHELLBOX_DIR/setup/functions" || return $?
+    _shellbox_source_functions "$SHELLBOX_DIR/setup/functions" || result=$?
     _shellbox_clear_script_links || return $?
     for domains_dir in "${_shellbox_domain_roots[@]}"; do
-        _shellbox_load_domains "$domains_dir" || return $?
+        _shellbox_load_domains "$domains_dir" || result=$?
     done
-
+    return "$result"
 }
 
 _shellbox_init "$@"
