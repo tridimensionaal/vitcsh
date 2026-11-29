@@ -1,8 +1,13 @@
 # Working on Shellbox
 
-Shellbox organizes personal shell helpers into domains. `setup.sh` installs a
-source line; `setup/init` sources aliases/functions and links scripts into
-`bin/`. Zsh is the main target; keep Bash support where it stays simple.
+Shellbox's main workflow is creating personal shell helpers in `domains/`.
+When asked to write a helper, create ordinary files whose behavior the user can
+review directly. Favor small, explicit implementations over new settings,
+shared abstractions, or changes to the loader. The README explains using the
+project without agent-specific framing; keep authoring instructions here.
+
+`setup.sh` installs a source line; `setup/init` sources aliases/functions and
+links scripts into `bin/`. Zsh is the main target; keep Bash support where simple.
 
 - `example-domains/`: versioned helpers and domain documentation.
 - `domains/`: ignored personal helpers in this repository; do not change these
@@ -10,6 +15,10 @@ source line; `setup/init` sources aliases/functions and links scripts into
 - `setup/`: loader and built-in shell functions. `bin/` is generated.
 - `templates/`: the standalone Bash starter. This `AGENTS.md` also defines
   personal helper conventions. Keep `_shellbox_` reserved for loader internals.
+
+Examples load before personal domains; domains and files load in byte-sorted
+order. Later definitions or links of the same kind take precedence. Keep helper
+names unique across domains and avoid alias/function name collisions.
 
 ## Choose the smallest appropriate helper
 
@@ -53,12 +62,6 @@ source line; `setup/init` sources aliases/functions and links scripts into
 so each command stays readable on its own, without runtime library lookup or
 parser generation. A few explicit lines are preferable to another abstraction.
 
-References: [Google's shell guide](https://google.github.io/styleguide/shellguide.html)
-for the function layout, [bash3boilerplate](https://github.com/kvz/bash3boilerplate)
-for copyable templates, and [sub](https://github.com/qrush/sub) for ordinary
-executables discovered by location. [Argbash](https://argbash.dev/) was considered;
-small handwritten `case` statements suit this project better.
-
 ## Keep changes simple
 
 - Preserve the ordinary-file domain layout and the small loader. Prefer plain
@@ -72,6 +75,8 @@ small handwritten `case` statements suit this project better.
   After installer changes, run the existing `./test-setup.sh`, which uses
   temporary home directories. The Linux CI workflow runs both commands with
   fixed linter versions; personal helpers are not part of upstream CI.
+- When handing over a helper, summarize its file paths, dependencies, side
+  effects, and verification so the user can review the change.
 - Do not add tests, testing frameworks, branches, worktrees, hooks, or CI
   workflows unless explicitly requested. Verify changed behavior with small,
   safe manual commands; do not alter the user's startup files for verification.
