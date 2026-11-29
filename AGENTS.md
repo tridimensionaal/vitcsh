@@ -21,17 +21,33 @@ Examples load before personal domains; domains and files load in byte-sorted
 order. Later definitions or links of the same kind take precedence. Keep helper
 names unique across domains and avoid alias/function name collisions.
 
+## Create or update a helper
+
+1. Look for an existing helper and related examples first. `domains/` is
+   Git-ignored; when it exists, list its files with
+   `rg --files --hidden --no-ignore -g '!.git' domains/`.
+2. Choose the form below and read its linked example. For Bash scripts, copy
+   [templates/script](templates/script) and adapt it to the requested command.
+3. Keep changes scoped to the requested helper and relevant domain documentation.
+4. Check every changed helper by explicit path, for example
+   `./check.sh domains/files/scripts/my-command`. The no-argument check skips
+   ignored personal helpers. Report missing tools or partial verification.
+5. Read back the changed files; ignored helpers do not appear in `git diff`.
+   Summarize their paths, dependencies, side effects, and verification.
+
 ## Choose the smallest appropriate helper
 
 - **Alias** (`DOMAIN/aliases`): a fixed command shortcut, without argument
-  handling or control flow. Example: `alias gs='git status'`.
+  handling or control flow. Example: [Git aliases](example-domains/git/aliases).
 - **Function** (`DOMAIN/functions/NAME`): must affect the calling shell
   (`cd`, environment activation, jobs), needs unexported shell state such as
-  history, or is a tiny argument-forwarding wrapper. Examples: `pj`, `vrun`,
-  `gl`. The file is sourced and defines the function matching its filename.
+  history, or is a tiny argument-forwarding wrapper. The file is sourced and
+  defines the function matching its filename. Example:
+  [pj](example-domains/navigation/functions/pj), which changes directory.
 - **Script** (`DOMAIN/scripts/NAME`): independent work, especially commands
-  with validation, options, pipelines, or several steps. Examples:
-  `port-owner`, `mv-lst-file`. Filenames become commands; omit `.sh` here.
+  with validation, options, pipelines, or several steps. Example:
+  [port-owner](example-domains/processes/scripts/port-owner).
+  Filenames become commands; omit `.sh` here.
 
 ## Script format
 
@@ -71,13 +87,11 @@ parser generation. A few explicit lines are preferable to another abstraction.
 - Update the relevant domain README when a command or requirement changes.
 - Core currently targets Linux/GNU tools with Zsh as the primary shell. Keep
   Bash support where simple; do not imply macOS support from Zsh syntax alone.
-- For shell changes, run `./check.sh`; pass file paths to include ignored custom
-  helpers. It performs static checks and never executes the checked scripts.
+- For core shell changes, run `./check.sh`. It performs static checks without
+  executing helpers. Use explicit paths for personal helpers as described above.
   After installer changes, run the existing `./test-setup.sh`, which uses
   temporary home directories. The Linux CI workflow runs both commands with
   fixed linter versions; personal helpers are not part of upstream CI.
-- When handing over a helper, summarize its file paths, dependencies, side
-  effects, and verification so the user can review the change.
 - Do not add tests, testing frameworks, branches, worktrees, hooks, or CI
   workflows unless explicitly requested. Verify changed behavior with small,
   safe manual commands; do not alter the user's startup files for verification.
