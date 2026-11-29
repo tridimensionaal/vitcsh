@@ -26,20 +26,8 @@ _vitcsh_detect_source_path() {
     printf "%s\n" "$source_path"
 }
 
-_vitcsh_set_directory() {
-    local source_path
-    source_path="$(_vitcsh_detect_source_path)" || {
-        printf "setup/init: unable to determine VITCSH_DIR\n" >&2
-        return 1
-    }
-
-    # resolve project root relative to this file.
-    VITCSH_DIR="$(realpath -e -- "$(dirname -- "$source_path")/..")" || return
-    export VITCSH_DIR
-}
-
 _vitcsh_ensure_bin_path() {
-    local bin_dir="$VITCSH_DIR/bin"
+    local bin_dir=$1
     if [[ -L "$bin_dir" || (-e "$bin_dir" && ! -d "$bin_dir") ]]; then
         printf 'vitcsh: bin must be a directory reserved for generated links: %s\n' "$bin_dir" >&2
         return 1
@@ -61,7 +49,7 @@ _vitcsh_ensure_bin_path() {
 }
 
 _vitcsh_clear_script_links() {
-    local bin_dir="$VITCSH_DIR/bin"
+    local bin_dir=$1
     local link
     # bin/ is generated output. Unlink entries without touching their targets.
     while IFS= read -r -d '' link; do
@@ -71,7 +59,7 @@ _vitcsh_clear_script_links() {
 
 _vitcsh_link_scripts() {
     local scripts_dir=$1
-    local bin_dir="$VITCSH_DIR/bin"
+    local bin_dir=$2
     local script
     local first
     local script_name
@@ -151,6 +139,7 @@ _vitcsh_source_aliases() {
 
 _vitcsh_load_domains() {
     local domains_dir=$1 domain_dir
+    local bin_dir=$2
     local -a domain_dirs=()
     local result=0
 
@@ -160,7 +149,7 @@ _vitcsh_load_domains() {
         -type d ! -name .git -print0 | LC_ALL=C sort -z)
 
     for domain_dir in "${domain_dirs[@]}"; do
-        _vitcsh_link_scripts "$domain_dir/scripts" || result=$?
+        _vitcsh_link_scripts "$domain_dir/scripts" "$bin_dir" || result=$?
     done
     for domain_dir in "${domain_dirs[@]}"; do
         _vitcsh_source_functions "$domain_dir/functions" || result=$?
@@ -173,7 +162,7 @@ _vitcsh_load_domains() {
 
 _vitcsh_init() {
     local load_examples=0
-    local domains_dir
+    local source_path repo_root bin_dir domains_dir
     local result=0
 
     if [[ "$#" -eq 1 ]]; then
@@ -183,30 +172,33 @@ _vitcsh_init() {
         esac
     fi
 
-    if ! _vitcsh_set_directory; then
+    source_path="$(_vitcsh_detect_source_path)" || {
+        printf 'vitcsh: unable to determine installation directory\n' >&2
         return 1
-    fi
+    }
+    repo_root="$(realpath -e -- "$(dirname -- "$source_path")/..")" || return $?
+    bin_dir="$repo_root/bin"
 
-    if ((load_examples)) && [[ ! -d "$VITCSH_DIR/example-domains" ]]; then
-        printf 'vitcsh: bundled examples not found: %s\n' "$VITCSH_DIR/example-domains" >&2
+    if ((load_examples)) && [[ ! -d "$repo_root/example-domains" ]]; then
+        printf 'vitcsh: bundled examples not found: %s\n' "$repo_root/example-domains" >&2
         result=1
         load_examples=0
     fi
 
     # wire up PATH, links, and shell helpers.
-    mkdir -p -- "$VITCSH_DIR/domains" || return $?
-    domains_dir=$(realpath -e -- "$VITCSH_DIR/domains") || return $?
-    _vitcsh_ensure_bin_path || return $?
+    mkdir -p -- "$repo_root/domains" || return $?
+    domains_dir=$(realpath -e -- "$repo_root/domains") || return $?
+    _vitcsh_ensure_bin_path "$bin_dir" || return $?
     # Remember selected sources so vitcsh-list inventories the same roots.
     _vitcsh_domain_roots=()
     if ((load_examples)); then
-        _vitcsh_domain_roots+=("$VITCSH_DIR/example-domains")
+        _vitcsh_domain_roots+=("$repo_root/example-domains")
     fi
     _vitcsh_domain_roots+=("$domains_dir")
-    _vitcsh_source_functions "$VITCSH_DIR/setup/functions" || result=$?
-    _vitcsh_clear_script_links || return $?
+    _vitcsh_source_functions "$repo_root/setup/functions" || result=$?
+    _vitcsh_clear_script_links "$bin_dir" || return $?
     for domains_dir in "${_vitcsh_domain_roots[@]}"; do
-        _vitcsh_load_domains "$domains_dir" || result=$?
+        _vitcsh_load_domains "$domains_dir" "$bin_dir" || result=$?
     done
     return "$result"
 }

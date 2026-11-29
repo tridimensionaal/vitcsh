@@ -13,6 +13,7 @@ links scripts into `bin/`. Zsh is the main target; keep Bash support where simpl
 - `domains/`: ignored personal helpers in this repository; do not change these
   unless requested. Keep this location fixed rather than adding configuration.
 - `setup/`: loader and built-in shell functions. `bin/` is generated.
+  Keep startup-only paths local and pass them explicitly between loader functions.
 - `templates/`: the standalone Bash starter. This `AGENTS.md` also defines
   personal helper conventions. Keep `_vitcsh_` reserved for loader internals.
 
