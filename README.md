@@ -23,7 +23,7 @@ Vitcsh targets Linux with GNU utilities. Zsh is the primary shell; the
 installer uses Bash.
 
 ```sh
-git clone https://github.com/tridimensionaal/shellbox.git "$HOME/.vitcsh"
+git clone https://github.com/tridimensionaal/vitcsh.git "$HOME/.vitcsh"
 cd "$HOME/.vitcsh"
 ./setup.sh
 ```
