@@ -120,7 +120,9 @@ those active helpers. Copies in the personal workspace remain yours.
 
 ### Loading Rules
 
-Within each source directory, files load in byte-sorted path order. Later
+Within each source, domains and their files load in byte-sorted order. Only
+each domain's `aliases` file, `functions/`, and `scripts/` are discovered; names
+of unrelated parent directories do not change how a file is handled. Later
 definitions or links of the same kind replace earlier ones. Examples load
 before personal helpers. Domain names organize files; they do not namespace
 commands. Normal shell precedence between aliases, functions, and PATH still

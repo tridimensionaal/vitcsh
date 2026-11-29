@@ -84,13 +84,13 @@ _shellbox_clear_script_links() {
 }
 
 _shellbox_link_scripts() {
-    local domains_dir=$1
+    local scripts_dir=$1
     local bin_dir="$SHELLBOX_DIR/bin"
     local script
     local first
     local script_name
 
-    if [[ ! -d "$domains_dir" ]]; then
+    if [[ ! -d "$scripts_dir" ]]; then
         return 0
     fi
 
@@ -108,17 +108,17 @@ _shellbox_link_scripts() {
             ln -sfn "$script" "$bin_dir/$script_name" || return
             ;;
         esac
-    done < <(find "$domains_dir" -type d -name .git -prune -o \
-        -type f -path '*/scripts/*' -print0 | LC_ALL=C sort -z)
+    done < <(find "$scripts_dir" -type d -name .git -prune -o \
+        -type f -print0 | LC_ALL=C sort -z)
 
 }
 
 _shellbox_source_functions() {
-    local domains_dir=$1
+    local functions_dir=$1
     local func_file
     local first
 
-    if [[ ! -d "$domains_dir" ]]; then
+    if [[ ! -d "$functions_dir" ]]; then
         return 0
     fi
 
@@ -135,32 +135,39 @@ _shellbox_source_functions() {
 
         # shellcheck source=/dev/null
         . "$func_file" || return $?
-    done < <(find "$domains_dir" -type d -name .git -prune -o \
-        -type f -path '*/functions/*' -print0 | LC_ALL=C sort -z)
+    done < <(find "$functions_dir" -type d -name .git -prune -o \
+        -type f -print0 | LC_ALL=C sort -z)
 }
 
 _shellbox_source_aliases() {
-    local domains_dir=$1
-    local alias_file
+    local alias_file=$1
 
-    if [[ ! -d "$domains_dir" ]]; then
+    if [[ ! -f "$alias_file" || -L "$alias_file" ]]; then
         return 0
     fi
 
-    # source aliases files
-    while IFS= read -r -d '' alias_file; do
-        # shellcheck source=/dev/null
-        . "$alias_file" || return $?
-    done < <(find "$domains_dir" -type d -name .git -prune -o \
-        -type f -name 'aliases' -print0 | LC_ALL=C sort -z)
+    # shellcheck source=/dev/null
+    . "$alias_file"
 }
 
 _shellbox_load_domains() {
-    local domains_dir=$1
+    local domains_dir=$1 domain_dir
+    local -a domain_dirs=()
 
-    _shellbox_link_scripts "$domains_dir" || return $?
-    _shellbox_source_functions "$domains_dir" || return $?
-    _shellbox_source_aliases "$domains_dir"
+    while IFS= read -r -d '' domain_dir; do
+        domain_dirs+=("$domain_dir")
+    done < <(find "$domains_dir" -mindepth 1 -maxdepth 1 \
+        -type d ! -name .git -print0 | LC_ALL=C sort -z)
+
+    for domain_dir in "${domain_dirs[@]}"; do
+        _shellbox_link_scripts "$domain_dir/scripts" || return $?
+    done
+    for domain_dir in "${domain_dirs[@]}"; do
+        _shellbox_source_functions "$domain_dir/functions" || return $?
+    done
+    for domain_dir in "${domain_dirs[@]}"; do
+        _shellbox_source_aliases "$domain_dir/aliases" || return $?
+    done
 }
 
 _shellbox_init() {
@@ -192,7 +199,7 @@ _shellbox_init() {
         _shellbox_domain_roots+=("$SHELLBOX_DIR/example-domains")
     fi
     _shellbox_domain_roots+=("$SHELLBOX_DOMAINS_DIR")
-    _shellbox_source_functions "$SHELLBOX_DIR/setup" || return $?
+    _shellbox_source_functions "$SHELLBOX_DIR/setup/functions" || return $?
     _shellbox_clear_script_links || return $?
     for domains_dir in "${_shellbox_domain_roots[@]}"; do
         _shellbox_load_domains "$domains_dir" || return $?
