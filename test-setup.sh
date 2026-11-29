@@ -2,9 +2,6 @@
 
 set -euo pipefail
 
-# Keep installer verification independent of an exported personal path.
-unset SHELLBOX_DOMAINS_DIR
-
 SCRIPT_DIR=$(
     cd "$(dirname "${BASH_SOURCE[0]}")" && pwd
 )

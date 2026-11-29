@@ -9,7 +9,6 @@ rc_override=""
 dry_run=0
 load_examples=0
 tmp_file=""
-domains_override="${SHELLBOX_DOMAINS_DIR:-}"
 
 print_usage() {
     cat <<'EOF'
@@ -18,8 +17,7 @@ usage: setup.sh [--shell zsh|bash] [--rc-file PATH] [--dry-run] [--with-examples
 set up shell initialization for this repo by sourcing setup/init
 
 --with-examples also loads the bundled example domains
-SHELLBOX_DOMAINS_DIR selects an absolute personal domains path and saves it
-in the managed startup block; otherwise the repo's domains/ directory is used
+personal helpers live in this repo's domains/ directory
 EOF
 }
 
@@ -234,25 +232,18 @@ resolve_target() {
     realpath -m -- "$file_path"
 }
 
-quote_shell_path() {
-    local value=$1
-
-    value=${value//\\/\\\\}
-    value=${value//\"/\\\"}
-    value=${value//\$/\\\$}
-    value=${value//\`/\\\`}
-    printf '"%s"' "$value"
-}
-
 quote_source_path() {
+    local init_path=$1
     local init_arg=" --domains-only"
 
     if ((load_examples)); then
         init_arg=" --with-examples"
     fi
-    printf 'source '
-    quote_shell_path "$1"
-    printf '%s\n' "$init_arg"
+    init_path=${init_path//\\/\\\\}
+    init_path=${init_path//\"/\\\"}
+    init_path=${init_path//\$/\\\$}
+    init_path=${init_path//\`/\\\`}
+    printf 'source "%s"%s\n' "$init_path" "$init_arg"
 }
 
 print_managed_block() {
@@ -260,11 +251,6 @@ print_managed_block() {
 
     printf '%s\n' "$START_MARKER"
     printf '%s\n' '# managed by Shellbox (do not edit inside this block)'
-    if [[ -n "$domains_override" ]]; then
-        printf 'export SHELLBOX_DOMAINS_DIR='
-        quote_shell_path "$domains_override"
-        printf '\n'
-    fi
     quote_source_path "$init_path"
     printf '%s\n' "$END_MARKER"
 }
@@ -357,7 +343,6 @@ main() {
     local rc_file
     local repo_root
     local init_path
-    local domains_path
     local state
     local action
     local mode="domains-only"
@@ -383,11 +368,6 @@ main() {
     rc_file=$(select_rc_file "$shell_name") || exit $?
     repo_root="$(realpath -e -- "$(dirname -- "${BASH_SOURCE[0]}")")"
     init_path="$repo_root/setup/init"
-    domains_path="${domains_override:-$repo_root/domains}"
-    if [[ "$domains_path" != /* ]]; then
-        usage_error "SHELLBOX_DOMAINS_DIR must be an absolute path: $domains_path"
-        return 2
-    fi
     if [[ ! -f "$init_path" ]]; then
         usage_error "init script not found: $init_path"
         exit 2
@@ -404,7 +384,6 @@ main() {
         [[ "$state" == complete ]] && action=update
         printf "would %s %s to source %s (%s mode)\n" \
             "$action" "$rc_file" "$init_path" "$mode"
-        printf 'personal domains: %s\n' "$domains_path"
         if [[ -L "$rc_file" ]]; then
             resolved_path=$(resolve_target "$rc_file") || exit $?
             printf 'resolved symlink target %s\n' "$resolved_path"
@@ -412,8 +391,7 @@ main() {
         return 0
     fi
 
-    mkdir -p -- "$domains_path"
-    printf 'personal domains: %s\n' "$domains_path"
+    mkdir -p -- "$repo_root/domains"
     install_block "$rc_file" "$init_path" "$state"
 }
 

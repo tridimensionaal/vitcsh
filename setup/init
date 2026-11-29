@@ -60,29 +60,10 @@ _shellbox_ensure_bin_path() {
     export PATH
 }
 
-_shellbox_ensure_domains_dir() {
-    local domains_dir="${SHELLBOX_DOMAINS_DIR:-$SHELLBOX_DIR/domains}"
-
-    if [[ "$domains_dir" != /* ]]; then
-        printf 'shellbox: SHELLBOX_DOMAINS_DIR must be an absolute path: %s\n' "$domains_dir" >&2
-        return 1
-    fi
-
-    if [[ -z "${SHELLBOX_DOMAINS_DIR:-}" ]]; then
-        mkdir -p -- "$domains_dir" || return
-    fi
-    if [[ ! -d "$domains_dir" ]]; then
-        printf 'shellbox: personal domains directory not found: %s\n' "$domains_dir" >&2
-        return 1
-    fi
-    realpath -e -- "$domains_dir"
-}
-
 _shellbox_clear_script_links() {
     local bin_dir="$SHELLBOX_DIR/bin"
     local link
-    # bin/ is generated output. Unlink entries without touching their targets;
-    # this also removes links to an old external personal directory.
+    # bin/ is generated output. Unlink entries without touching their targets.
     while IFS= read -r -d '' link; do
         rm -f -- "$link" || return
     done < <(find "$bin_dir" -maxdepth 1 -type l -print0)
@@ -192,7 +173,7 @@ _shellbox_load_domains() {
 
 _shellbox_init() {
     local load_examples=0
-    local domains_dir personal_dir
+    local domains_dir
     local result=0
 
     if [[ "$#" -eq 1 ]]; then
@@ -213,14 +194,15 @@ _shellbox_init() {
     fi
 
     # wire up PATH, links, and shell helpers.
-    personal_dir=$(_shellbox_ensure_domains_dir) || return $?
+    mkdir -p -- "$SHELLBOX_DIR/domains" || return $?
+    domains_dir=$(realpath -e -- "$SHELLBOX_DIR/domains") || return $?
     _shellbox_ensure_bin_path || return $?
     # Remember selected sources so shellbox-list inventories the same roots.
     _shellbox_domain_roots=()
     if ((load_examples)); then
         _shellbox_domain_roots+=("$SHELLBOX_DIR/example-domains")
     fi
-    _shellbox_domain_roots+=("$personal_dir")
+    _shellbox_domain_roots+=("$domains_dir")
     _shellbox_source_functions "$SHELLBOX_DIR/setup/functions" || result=$?
     _shellbox_clear_script_links || return $?
     for domains_dir in "${_shellbox_domain_roots[@]}"; do
