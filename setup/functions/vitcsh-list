@@ -1,151 +1,244 @@
 #!/usr/bin/env bash
 
-vitcsh-list() {
-    local group_name group_names
-    local root_dir alias_file alias_lines
-    local item_dir item_path first_line item
-    local function_names script_names
-    # Selected by setup/init; the array is shared with the loader.
+# shellcheck disable=SC2016 # The awk programs below use awk field references.
+# Keep the source of every entry until the tree view merges duplicates.
+_vitcsh_list_entries() {
+    local root group_dir group kind dir file first
     # shellcheck disable=SC2154
-    local -a helper_roots=("${_vitcsh_helper_roots[@]}")
+    for root in "${_vitcsh_helper_roots[@]}"; do
+        [[ -d "$root" ]] || continue
+        while IFS= builtin read -r -d '' group_dir; do
+            group=${group_dir##*/}
+            file="$group_dir/aliases"
+            if [[ -f "$file" && ! -L "$file" ]]; then
+                command -p awk '
+                    { sub(/^[[:space:]]*/, "") }
+                    /^alias[[:space:]]+/ {
+                        n = split(FILENAME, parts, "/")
+                        printf "%s:%d\t%s\taliases\t%s\n", FILENAME, FNR, parts[n-1], $0
+                    }
+                ' "$file"
+            fi
 
-    group_names=$(
-        {
-            for root_dir in "${helper_roots[@]}"; do
-                [[ -d "$root_dir" ]] || continue
-                find "$root_dir" -mindepth 1 -maxdepth 1 -type d \
-                    ! -name .git -printf '%f\n'
+            for kind in functions scripts; do
+                dir="$group_dir/$kind"
+                [[ -d "$dir" ]] || continue
+                while IFS= builtin read -r -d '' file; do
+                    [[ "$kind" != scripts || -x "$file" ]] || continue
+                    IFS= builtin read -r first <"$file" || continue
+                    [[ "$first" == '#!'* ]] || continue
+                    if [[ "$kind" == functions && "$first" == *zsh* && -z "${ZSH_VERSION:-}" ]]; then
+                        continue
+                    fi
+                    builtin printf '%s\t%s\t%s\t%s\n' "$file" "$group" "$kind" "${file#"$dir"/}"
+                done < <(command -p find "$dir" -type d -name .git -prune -o \
+                    -type f -print0 | LC_ALL=C command -p sort -z)
             done
-        } | LC_ALL=C sort -u
-    )
+        done < <(command -p find "$root" -mindepth 1 -maxdepth 1 \
+            -type d ! -name .git -print0 | LC_ALL=C command -p sort -z)
+    done
+}
 
-    {
-        while IFS= read -r group_name; do
-            [[ -n "$group_name" ]] || continue
+# Entries of the same kind retain their load order.
+_vitcsh_report_name() {
+    local name=$1 kind file types paths entry active='' origin=''
+    local has_alias=0 expected_function='' function_loaded=0 level='' reason=''
+    local aliases_disabled=0
+    local personal=${_vitcsh_helper_roots[-1]}
+    local -a details=()
+    shift
 
-            alias_lines=$(
-                {
-                    for root_dir in "${helper_roots[@]}"; do
-                        alias_file="$root_dir/$group_name/aliases"
-                        [[ -f "$alias_file" ]] || continue
-                        awk '
-                            {
-                                line = $0
-                                sub(/^[[:space:]]*/, "", line)
-                                if (line ~ /^alias[[:space:]]+/) print line
-                            }
-                        ' "$alias_file"
-                    done
-                } | LC_ALL=C sort -u
-            )
+    if (($# > 2)); then
+        level=warning
+        reason='multiple helpers'
+        if (($# == 4)) && [[ "$1" == "$3" && "$2" != "$personal/"* && "$4" == "$personal/"* ]]; then
+            level=info
+            reason='example override'
+        fi
+    fi
+    while (($#)); do
+        kind=$1
+        file=$2
+        shift 2
+        details+=("$file")
+        case "$kind" in
+        aliases) has_alias=1 ;;
+        functions) expected_function=$file ;;
+        esac
+    done
 
-            function_names=$(
-                {
-                    for root_dir in "${helper_roots[@]}"; do
-                        item_dir="$root_dir/$group_name/functions"
-                        [[ -d "$item_dir" ]] || continue
-                        while IFS= read -r -d '' item_path; do
-                            IFS= read -r first_line <"$item_path" || continue
-                            case "$first_line" in
-                            '#!'*zsh*) [[ -n "${ZSH_VERSION:-}" ]] || continue ;;
-                            '#!'*) ;;
-                            *) continue ;;
-                            esac
-                            printf '%s\n' "${item_path#"$item_dir"/}"
-                        done < <(find "$item_dir" -type d -name .git -prune -o \
-                            -type f -print0)
-                    done
-                } | LC_ALL=C sort -u
-            )
-
-            script_names=$(
-                {
-                    for root_dir in "${helper_roots[@]}"; do
-                        item_dir="$root_dir/$group_name/scripts"
-                        [[ -d "$item_dir" ]] || continue
-                        while IFS= read -r -d '' item_path; do
-                            [[ -x "$item_path" ]] || continue
-                            IFS= read -r first_line <"$item_path" || continue
-                            case "$first_line" in
-                            '#!'*) printf '%s\n' "${item_path#"$item_dir"/}" ;;
-                            esac
-                        done < <(find "$item_dir" -type d -name .git -prune -o \
-                            -type f -print0)
-                    done
-                } | LC_ALL=C sort -u
-            )
-
-            if [[ -z "$alias_lines" && -z "$function_names" && -z "$script_names" ]]; then
-                continue
+    # Ask the shell about all command kinds, including hidden builtins.
+    if [[ -n "${ZSH_VERSION:-}" ]]; then
+        [[ -o aliases ]] || aliases_disabled=1
+        types=$(builtin whence -wa -- "$name") || :
+        paths=$(builtin whence -pa -- "$name") || :
+    else
+        builtin shopt -q expand_aliases || aliases_disabled=1
+        types=$(builtin type -at -- "$name") || :
+        paths=$(builtin type -ap -- "$name") || :
+    fi
+    while IFS= builtin read -r kind; do
+        kind=${kind##*: }
+        case "$kind" in
+        alias)
+            # Zsh whence still reports aliases when expansion is disabled.
+            ((aliases_disabled)) && continue
+            if ((! has_alias)); then
+                level=warning
+                reason='existing alias'
             fi
-
-            printf 'D\t%s\n' "$group_name"
-
-            if [[ -n "$alias_lines" ]]; then
-                printf 'C\taliases\n'
-                while IFS= read -r item; do
-                    [[ -n "$item" ]] && printf 'I\t%s\n' "$item"
-                done <<<"$alias_lines"
+            ;;
+        function)
+            function_loaded=1
+            if [[ -n "${ZSH_VERSION:-}" ]]; then
+                origin=${functions_source[$name]:-}
+            else
+                origin=$(builtin shopt -s extdebug && builtin declare -F -- "$name")
+                origin=${origin#* * }
             fi
-
-            if [[ -n "$function_names" ]]; then
-                printf 'C\tfunctions\n'
-                while IFS= read -r item; do
-                    [[ -n "$item" ]] && printf 'I\t%s\n' "$item"
-                done <<<"$function_names"
+            if [[ -z "$expected_function" || ! "$origin" -ef "$expected_function" ]]; then
+                level=warning
+                reason='existing function'
+                details+=("shell function ${origin:-$name}")
             fi
+            ;;
+        builtin | keyword | reserved)
+            level=high
+            reason="shell $kind"
+            ;;
+        *) continue ;;
+        esac
+        [[ -n "$active" ]] || active=$kind
+    done <<<"$types"
+    if [[ -n "$expected_function" && "$active" == alias ]] && ((! function_loaded)); then
+        level=high
+        reason='alias active, expected function missing'
+    fi
 
-            if [[ -n "$script_names" ]]; then
-                printf 'C\tscripts\n'
-                while IFS= read -r item; do
-                    [[ -n "$item" ]] && printf 'I\t%s\n' "$item"
-                done <<<"$script_names"
+    # A cached command can differ from the first fresh PATH match.
+    if [[ -z "$active" ]]; then
+        if [[ -n "${ZSH_VERSION:-}" ]]; then
+            active=$(builtin whence -p -- "$name") || :
+        else
+            active=$(builtin type -p -- "$name") || :
+        fi
+        paths="$active"$'\n'"$paths"
+    fi
+    # A generated link and its source are one command. Likewise /bin and /usr/bin.
+    while IFS= builtin read -r file; do
+        [[ -n "$file" ]] || continue
+        for entry in "${details[@]}"; do
+            [[ "$entry" -ef "$file" ]] && continue 2
+        done
+        details+=("$file")
+        if [[ -z "$level" || "$level" == info ]]; then
+            level=warning
+            reason='executable on PATH'
+        fi
+    done <<<"$paths"
+
+    case "$name" in
+    _vitcsh_* | vitcsh-list)
+        level=high
+        reason='reserved by Vitcsh'
+        ;;
+    esac
+    [[ -n "$level" ]] || return 0
+    if ((has_alias && aliases_disabled)); then
+        details+=("Alias expansion disabled")
+    fi
+    if [[ "$active" == alias ]]; then
+        active=$(builtin alias -- "$name")
+        active="alias ${active#alias }"
+    elif [[ "$active" == function && -n "$origin" ]]; then
+        active="function from $origin"
+    elif [[ "$active" == */* && -L "$active" ]]; then
+        active="$active -> $(command -p readlink -- "$active")"
+    fi
+    builtin printf '%s [%s: %s]\n' "$name" "$level" "$reason"
+    builtin printf '    %s\n' "${details[@]}"
+    builtin printf '    Active: %s\n' "${active:-not found}"
+    [[ "$level" == info ]]
+}
+
+_vitcsh_list_conflicts() {
+    local filter=${1:-} name kind file previous='' report result=0 found=0
+    local -a entries=()
+    while IFS=$'\t' builtin read -r name kind file; do
+        [[ -z "$filter" || -z "$name" || "$name" == "$filter" ]] || continue
+        if [[ -n "$previous" && "$previous" != "$name" ]]; then
+            report=$(_vitcsh_report_name "$previous" "${entries[@]}") || result=1
+            if [[ -n "$report" ]]; then
+                builtin printf '%s\n' "$report"
+                found=1
             fi
-        done <<<"$group_names"
-    } | awk '
-        {
-            row[NR] = $0
-            kind = substr($0, 1, 1)
-
-            if (kind == "D") {
-                if (category_row) is_last[category_row] = 1
-                if (item_row) is_last[item_row] = 1
-                category_row = 0
-                item_row = 0
-                group_row = NR
-            } else if (kind == "C") {
-                if (item_row) is_last[item_row] = 1
-                item_row = 0
-                category_row = NR
-            } else {
-                item_row = NR
+            entries=()
+        fi
+        previous=$name
+        entries+=("$kind" "$file")
+    done < <(
+        _vitcsh_list_entries | command -p awk -F '\t' '
+            $3 == "aliases" {
+                line = $0
+                sub(/^[^\t]*\t[^\t]*\taliases\talias[[:space:]]+/, "", line)
+                if (!match(line, /^[^=[:space:]]+=/)) next
+                name = substr(line, 1, RLENGTH-1)
             }
+            $3 != "aliases" {
+                name = $4
+                sub(/^.*\//, "", name)
+            }
+            { print name "\t" $3 "\t" $1 }
+        ' | LC_ALL=C command -p sort -s -t $'\t' -k1,1
+        builtin printf '\n'
+    )
+    ((found)) || builtin printf 'No helper name conflicts found.\n'
+    return "$result"
+}
+
+vitcsh-list() {
+    case "${1:-}" in
+    -h | --help)
+        builtin printf 'usage: vitcsh-list [--conflicts [NAME]]\n'
+        return 0
+        ;;
+    --conflicts)
+        if (($# == 1)) || { (($# == 2)) && [[ -n "$2" ]]; }; then
+            _vitcsh_list_conflicts "${2:-}"
+            return $?
+        fi
+        ;;
+    esac
+    if (($#)); then
+        builtin printf 'usage: vitcsh-list [--conflicts [NAME]]\n' >&2
+        return 2
+    fi
+    _vitcsh_list_entries | command -p cut -f2- |
+        LC_ALL=C command -p sort -u -t $'\t' -k1,1 -k2,2 -k3 |
+        command -p awk -F '\t' '
+        {
+            group[NR] = $1 ""
+            kind[NR] = $2
+            last_group = group[NR]
+            last_kind[$1] = $2
+            last_item[$1, $2] = NR
+            sub(/^[^\t]*\t[^\t]*\t/, "")
+            item[NR] = $0
         }
         END {
-            if (group_row) is_last[group_row] = 1
-            if (category_row) is_last[category_row] = 1
-            if (item_row) is_last[item_row] = 1
-
             print "vitcsh"
-
             for (i = 1; i <= NR; i++) {
-                kind = substr(row[i], 1, 1)
-                value = substr(row[i], 3)
-                group_prefix = group_is_last ? "    " : "│   "
-
-                if (kind == "D") {
-                    group_is_last = is_last[i]
-                    connector = group_is_last ? "└── " : "├── "
-                    print connector value
-                } else if (kind == "C") {
-                    category_is_last = is_last[i]
-                    connector = category_is_last ? "└── " : "├── "
-                    print group_prefix connector value
-                } else {
-                    category_prefix = category_is_last ? "    " : "│   "
-                    connector = is_last[i] ? "└── " : "├── "
-                    print group_prefix category_prefix connector value
+                g = group[i]
+                k = kind[i]
+                if (g != group[i-1]) {
+                    print (g == last_group ? "└── " : "├── ") g
+                    prefix = g == last_group ? "    " : "│   "
                 }
+                if (g != group[i-1] || k != kind[i-1]) {
+                    print prefix (k == last_kind[g] ? "└── " : "├── ") k
+                    indent = prefix (k == last_kind[g] ? "    " : "│   ")
+                }
+                print indent (i == last_item[g, k] ? "└── " : "├── ") item[i]
             }
         }
     '
