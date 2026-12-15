@@ -43,6 +43,7 @@ _vitcsh_list_entries() {
 _vitcsh_report_name() {
     local name=$1 kind file types paths entry active='' origin=''
     local has_alias=0 expected_function='' function_loaded=0 level='' reason=''
+    local aliases_disabled=0
     local personal=${_vitcsh_helper_roots[-1]}
     local -a details=()
     shift
@@ -68,9 +69,11 @@ _vitcsh_report_name() {
 
     # Ask the shell about all command kinds, including hidden builtins.
     if [[ -n "${ZSH_VERSION:-}" ]]; then
+        [[ -o aliases ]] || aliases_disabled=1
         types=$(builtin whence -wa -- "$name") || :
         paths=$(builtin whence -pa -- "$name") || :
     else
+        builtin shopt -q expand_aliases || aliases_disabled=1
         types=$(builtin type -at -- "$name") || :
         paths=$(builtin type -ap -- "$name") || :
     fi
@@ -78,6 +81,8 @@ _vitcsh_report_name() {
         kind=${kind##*: }
         case "$kind" in
         alias)
+            # Zsh whence still reports aliases when expansion is disabled.
+            ((aliases_disabled)) && continue
             if ((! has_alias)); then
                 level=warning
                 reason='existing alias'
@@ -113,7 +118,7 @@ _vitcsh_report_name() {
     # A cached command can differ from the first fresh PATH match.
     if [[ -z "$active" ]]; then
         if [[ -n "${ZSH_VERSION:-}" ]]; then
-            active=$(builtin whence -- "$name") || :
+            active=$(builtin whence -p -- "$name") || :
         else
             active=$(builtin type -p -- "$name") || :
         fi
@@ -139,8 +144,8 @@ _vitcsh_report_name() {
         ;;
     esac
     [[ -n "$level" ]] || return 0
-    if ((has_alias)) && [[ -n "${BASH_VERSION:-}" ]] && ! builtin shopt -q expand_aliases; then
-        details+=("Bash alias expansion disabled")
+    if ((has_alias && aliases_disabled)); then
+        details+=("Alias expansion disabled")
     fi
     if [[ "$active" == alias ]]; then
         active=$(builtin alias -- "$name")
