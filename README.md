@@ -74,6 +74,17 @@ Open a new shell after adding, removing, or renaming helpers. Re-sourcing
 refreshes script links but leaves old aliases and functions defined.
 Run `vitcsh-list` to list helpers from the loaded folders.
 
+Use `vitcsh-list --conflicts` to check for name collisions, or
+`vitcsh-list --conflicts gd` to check one name. It compares helper files
+with the current shell and shows which command is active. Warnings return
+status 1. Replacing an example with a personal helper of the same kind
+is informational and returns 0 if there are no warnings.
+
+Within each collection, later groups and files in byte order win for the
+same kind of helper. An existing alias can prevent a function from loading.
+The check recognizes simple `alias name=value` lines and cannot recover
+aliases or functions already overwritten.
+
 ## Examples
 
 `example-helpers/` contains the author's own helpers. Copy selected files into

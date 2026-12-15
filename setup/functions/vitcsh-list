@@ -7,7 +7,7 @@ _vitcsh_list_entries() {
     # shellcheck disable=SC2154
     for root in "${_vitcsh_helper_roots[@]}"; do
         [[ -d "$root" ]] || continue
-        while IFS= read -r -d '' group_dir; do
+        while IFS= builtin read -r -d '' group_dir; do
             group=${group_dir##*/}
             file="$group_dir/aliases"
             if [[ -f "$file" && ! -L "$file" ]]; then
@@ -23,14 +23,14 @@ _vitcsh_list_entries() {
             for kind in functions scripts; do
                 dir="$group_dir/$kind"
                 [[ -d "$dir" ]] || continue
-                while IFS= read -r -d '' file; do
+                while IFS= builtin read -r -d '' file; do
                     [[ "$kind" != scripts || -x "$file" ]] || continue
-                    IFS= read -r first <"$file" || continue
+                    IFS= builtin read -r first <"$file" || continue
                     [[ "$first" == '#!'* ]] || continue
                     if [[ "$kind" == functions && "$first" == *zsh* && -z "${ZSH_VERSION:-}" ]]; then
                         continue
                     fi
-                    printf '%s\t%s\t%s\t%s\n' "$file" "$group" "$kind" "${file#"$dir"/}"
+                    builtin printf '%s\t%s\t%s\t%s\n' "$file" "$group" "$kind" "${file#"$dir"/}"
                 done < <(command -p find "$dir" -type d -name .git -prune -o \
                     -type f -print0 | LC_ALL=C command -p sort -z)
             done
@@ -39,7 +39,175 @@ _vitcsh_list_entries() {
     done
 }
 
+# Entries of the same kind retain their load order.
+_vitcsh_report_name() {
+    local name=$1 kind file types paths entry active='' origin=''
+    local has_alias=0 expected_function='' function_loaded=0 level='' reason=''
+    local personal=${_vitcsh_helper_roots[-1]}
+    local -a details=()
+    shift
+
+    if (($# > 2)); then
+        level=warning
+        reason='multiple helpers'
+        if (($# == 4)) && [[ "$1" == "$3" && "$2" != "$personal/"* && "$4" == "$personal/"* ]]; then
+            level=info
+            reason='example override'
+        fi
+    fi
+    while (($#)); do
+        kind=$1
+        file=$2
+        shift 2
+        details+=("$file")
+        case "$kind" in
+        aliases) has_alias=1 ;;
+        functions) expected_function=$file ;;
+        esac
+    done
+
+    # Ask the shell about all command kinds, including hidden builtins.
+    if [[ -n "${ZSH_VERSION:-}" ]]; then
+        types=$(builtin whence -wa -- "$name") || :
+        paths=$(builtin whence -pa -- "$name") || :
+    else
+        types=$(builtin type -at -- "$name") || :
+        paths=$(builtin type -ap -- "$name") || :
+    fi
+    while IFS= builtin read -r kind; do
+        kind=${kind##*: }
+        case "$kind" in
+        alias)
+            if ((! has_alias)); then
+                level=warning
+                reason='existing alias'
+            fi
+            ;;
+        function)
+            function_loaded=1
+            if [[ -n "${ZSH_VERSION:-}" ]]; then
+                origin=${functions_source[$name]:-}
+            else
+                origin=$(builtin shopt -s extdebug && builtin declare -F -- "$name")
+                origin=${origin#* * }
+            fi
+            if [[ -z "$expected_function" || ! "$origin" -ef "$expected_function" ]]; then
+                level=warning
+                reason='existing function'
+                details+=("shell function ${origin:-$name}")
+            fi
+            ;;
+        builtin | keyword | reserved)
+            level=high
+            reason="shell $kind"
+            ;;
+        *) continue ;;
+        esac
+        [[ -n "$active" ]] || active=$kind
+    done <<<"$types"
+    if [[ -n "$expected_function" && "$active" == alias ]] && ((! function_loaded)); then
+        level=high
+        reason='alias active, expected function missing'
+    fi
+
+    # A cached command can differ from the first fresh PATH match.
+    if [[ -z "$active" ]]; then
+        if [[ -n "${ZSH_VERSION:-}" ]]; then
+            active=$(builtin whence -- "$name") || :
+        else
+            active=$(builtin type -p -- "$name") || :
+        fi
+        paths="$active"$'\n'"$paths"
+    fi
+    # A generated link and its source are one command. Likewise /bin and /usr/bin.
+    while IFS= builtin read -r file; do
+        [[ -n "$file" ]] || continue
+        for entry in "${details[@]}"; do
+            [[ "$entry" -ef "$file" ]] && continue 2
+        done
+        details+=("$file")
+        if [[ -z "$level" || "$level" == info ]]; then
+            level=warning
+            reason='executable on PATH'
+        fi
+    done <<<"$paths"
+
+    case "$name" in
+    _vitcsh_* | vitcsh-list)
+        level=high
+        reason='reserved by Vitcsh'
+        ;;
+    esac
+    [[ -n "$level" ]] || return 0
+    if ((has_alias)) && [[ -n "${BASH_VERSION:-}" ]] && ! builtin shopt -q expand_aliases; then
+        details+=("Bash alias expansion disabled")
+    fi
+    if [[ "$active" == alias ]]; then
+        active=$(builtin alias -- "$name")
+        active="alias ${active#alias }"
+    elif [[ "$active" == function && -n "$origin" ]]; then
+        active="function from $origin"
+    elif [[ "$active" == */* && -L "$active" ]]; then
+        active="$active -> $(command -p readlink -- "$active")"
+    fi
+    builtin printf '%s [%s: %s]\n' "$name" "$level" "$reason"
+    builtin printf '    %s\n' "${details[@]}"
+    builtin printf '    Active: %s\n' "${active:-not found}"
+    [[ "$level" == info ]]
+}
+
+_vitcsh_list_conflicts() {
+    local filter=${1:-} name kind file previous='' report result=0 found=0
+    local -a entries=()
+    while IFS=$'\t' builtin read -r name kind file; do
+        [[ -z "$filter" || -z "$name" || "$name" == "$filter" ]] || continue
+        if [[ -n "$previous" && "$previous" != "$name" ]]; then
+            report=$(_vitcsh_report_name "$previous" "${entries[@]}") || result=1
+            if [[ -n "$report" ]]; then
+                builtin printf '%s\n' "$report"
+                found=1
+            fi
+            entries=()
+        fi
+        previous=$name
+        entries+=("$kind" "$file")
+    done < <(
+        _vitcsh_list_entries | command -p awk -F '\t' '
+            $3 == "aliases" {
+                line = $0
+                sub(/^[^\t]*\t[^\t]*\taliases\talias[[:space:]]+/, "", line)
+                if (!match(line, /^[^=[:space:]]+=/)) next
+                name = substr(line, 1, RLENGTH-1)
+            }
+            $3 != "aliases" {
+                name = $4
+                sub(/^.*\//, "", name)
+            }
+            { print name "\t" $3 "\t" $1 }
+        ' | LC_ALL=C command -p sort -s -t $'\t' -k1,1
+        builtin printf '\n'
+    )
+    ((found)) || builtin printf 'No helper name conflicts found.\n'
+    return "$result"
+}
+
 vitcsh-list() {
+    case "${1:-}" in
+    -h | --help)
+        builtin printf 'usage: vitcsh-list [--conflicts [NAME]]\n'
+        return 0
+        ;;
+    --conflicts)
+        if (($# == 1)) || { (($# == 2)) && [[ -n "$2" ]]; }; then
+            _vitcsh_list_conflicts "${2:-}"
+            return $?
+        fi
+        ;;
+    esac
+    if (($#)); then
+        builtin printf 'usage: vitcsh-list [--conflicts [NAME]]\n' >&2
+        return 2
+    fi
     _vitcsh_list_entries | command -p cut -f2- |
         LC_ALL=C command -p sort -u -t $'\t' -k1,1 -k2,2 -k3 |
         command -p awk -F '\t' '
